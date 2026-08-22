@@ -1,0 +1,24 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+artifacts/
+
+# Node
+node_modules/
+npm-debug.log*
+dist/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# ASP.NET Core local overrides
+appsettings.Development.json
+
+# OS
+.DS_Store
+Thumbs.db
