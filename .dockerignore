@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/.vs/
+**/node_modules/
+frontend/
+desktop/
+docs/
+tests/
+.git/
+.github/
+*.user
+**/*.md

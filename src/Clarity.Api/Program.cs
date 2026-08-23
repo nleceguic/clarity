@@ -18,6 +18,10 @@ app.UseHttpsRedirection();
 
 app.UseAuthorization();
 
+// Liveness check only — no dependency verification yet (added once there's a meaningful
+// dependency graph to check, e.g. DB connectivity).
+app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTimeOffset.UtcNow }));
+
 app.MapControllers();
 
 app.Run();

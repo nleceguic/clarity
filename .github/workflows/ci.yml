@@ -25,8 +25,19 @@ jobs:
       - name: Build
         run: dotnet build Clarity.sln --no-restore --configuration Release
 
+      # ubuntu-latest runners have Docker preinstalled and the daemon socket available to this
+      # step by default, so the Testcontainers-based integration tests from Phase 2 (PostgresFixture)
+      # run for real here — they are not skipped, and this job fails if they fail.
       - name: Test
         run: dotnet test Clarity.sln --no-build --configuration Release
 
       - name: Verify formatting
         run: dotnet format --verify-no-changes
+
+      # Build-only validation that both container images still build from their Dockerfiles.
+      # No registry push / deploy step yet — that's a later phase.
+      - name: Build Clarity.Api Docker image
+        run: docker build -f src/Clarity.Api/Dockerfile -t clarity-api:ci .
+
+      - name: Build Clarity.Worker Docker image
+        run: docker build -f src/Clarity.Worker/Dockerfile -t clarity-worker:ci .
