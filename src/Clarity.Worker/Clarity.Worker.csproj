@@ -10,4 +10,12 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.19" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Clarity.Ingestion\Clarity.Ingestion.csproj" />
+    <ProjectReference Include="..\Clarity.Analysis\Clarity.Analysis.csproj" />
+    <ProjectReference Include="..\Clarity.ChampionAdvisor\Clarity.ChampionAdvisor.csproj" />
+    <ProjectReference Include="..\Clarity.Persistence\Clarity.Persistence.csproj" />
+    <ProjectReference Include="..\Clarity.Domain\Clarity.Domain.csproj" />
+  </ItemGroup>
 </Project>

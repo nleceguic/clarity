@@ -10,4 +10,14 @@
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.19" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Clarity.Domain\Clarity.Domain.csproj" />
+    <ProjectReference Include="..\Clarity.Analysis\Clarity.Analysis.csproj" />
+    <ProjectReference Include="..\Clarity.ChampionAdvisor\Clarity.ChampionAdvisor.csproj" />
+    <ProjectReference Include="..\Clarity.AiCoach\Clarity.AiCoach.csproj" />
+    <ProjectReference Include="..\Clarity.Ingestion\Clarity.Ingestion.csproj" />
+    <ProjectReference Include="..\Clarity.Persistence\Clarity.Persistence.csproj" />
+    <ProjectReference Include="..\Clarity.Contracts\Clarity.Contracts.csproj" />
+  </ItemGroup>
+
 </Project>
