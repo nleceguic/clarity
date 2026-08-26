@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy: #0B1F3A;
+  --color-primary-blue: #123A6B;
+  --color-accent-blue: #4A7FC7;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F4F6F9;
+  --color-severity-high: #B3261E;
+  --color-severity-medium: #B26A1E;
+  --color-severity-low: #1E7A4C;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--color-surface-muted);
+  color: var(--color-navy);
+  font-feature-settings: "tnum" 1; /* tabular numerals for stats, per Spec §3 */
+}
