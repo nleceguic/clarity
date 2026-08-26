@@ -1,0 +1,23 @@
+{
+  "decisions": [
+    { "fixture": "9a", "decisionType": "Invade", "timestampMs": 120000, "quality": "Questionable", "errorCodes": ["GankError", "InformationError", "VisionError"], "strengthCategories": [] },
+    { "fixture": "9a", "decisionType": "Gank", "timestampMs": 600000, "quality": "Good", "errorCodes": [], "strengthCategories": ["StrongGank"] },
+    { "fixture": "9a", "decisionType": "ObjectiveContest", "timestampMs": 660000, "quality": "Neutral", "errorCodes": [], "strengthCategories": [] },
+    { "fixture": "9a", "decisionType": "Reset", "timestampMs": 725000, "quality": "Neutral", "errorCodes": [], "strengthCategories": [] },
+    { "fixture": "9a", "decisionType": "Recall", "timestampMs": 785000, "quality": "Neutral", "errorCodes": [], "strengthCategories": [] },
+    { "fixture": "9b", "decisionType": "Countergank", "timestampMs": 310000, "quality": "Neutral", "errorCodes": [], "strengthCategories": [] },
+    { "fixture": "9b", "decisionType": "Counterjungle", "timestampMs": 400000, "quality": "Questionable", "errorCodes": ["GankError", "InformationError", "VisionError"], "strengthCategories": [] },
+    { "fixture": "9b", "decisionType": "RotationPathing", "timestampMs": 650000, "quality": "Neutral", "errorCodes": [], "strengthCategories": [] },
+    { "fixture": "9b", "decisionType": "Dive", "timestampMs": 655000, "quality": "Neutral", "errorCodes": [], "strengthCategories": [] },
+    { "fixture": "9b", "decisionType": "Chase", "timestampMs": 780000, "quality": "Questionable", "errorCodes": ["Chase", "InformationError"], "strengthCategories": [] },
+    { "fixture": "9b", "decisionType": "RotationPathing", "timestampMs": 960000, "quality": "Neutral", "errorCodes": [], "strengthCategories": [] },
+    { "fixture": "9b", "decisionType": "TempoDecision", "timestampMs": 1020000, "quality": "Neutral", "errorCodes": [], "strengthCategories": [] },
+    { "fixture": "9b", "decisionType": "ConversionOfAdvantage", "timestampMs": 1040000, "quality": "Neutral", "errorCodes": [], "strengthCategories": [] }
+  ],
+  "jungleClear": [
+    { "fixture": "9a", "timestampMs": 120000, "category": "EfficientJungleClear" },
+    { "fixture": "9a", "timestampMs": 720000, "category": "EfficientJungleClear" },
+    { "fixture": "9b", "timestampMs": 400000, "category": "EfficientJungleClear" },
+    { "fixture": "9b", "timestampMs": 460000, "category": "EfficientJungleClear" }
+  ]
+}
