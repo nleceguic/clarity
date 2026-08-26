@@ -19,9 +19,11 @@ public sealed class ChampionProfileConfiguration : IEntityTypeConfiguration<Cham
         builder.Property(c => c.MechanicalDifficulty).HasColumnType("numeric(5,4)").IsRequired();
         builder.Property(c => c.MacroComplexity).HasColumnType("numeric(5,4)").IsRequired();
         builder.Property(c => c.SkillshotDependency).HasColumnType("numeric(5,4)").IsRequired();
+        builder.Property(c => c.ComboComplexity).HasColumnType("numeric(5,4)").IsRequired();
         builder.Property(c => c.TeamDependency).HasColumnType("numeric(5,4)").IsRequired();
         builder.Property(c => c.ScalingCurve).HasColumnType("numeric(5,4)").IsRequired();
         builder.Property(c => c.SnowballPotential).HasColumnType("numeric(5,4)").IsRequired();
+        builder.Property(c => c.MetaStrength).HasColumnType("numeric(5,4)").IsRequired();
         builder.Property(c => c.LastReviewedAtUtc).IsRequired();
 
         builder.HasIndex(c => new { c.ChampionId, c.PatchVersion }).IsUnique();
