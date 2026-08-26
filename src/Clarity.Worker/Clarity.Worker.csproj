@@ -8,6 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Hangfire.AspNetCore" Version="1.8.24" />
+    <PackageReference Include="Hangfire.Core" Version="1.8.24" />
+    <PackageReference Include="Hangfire.PostgreSql" Version="1.21.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.19" />
   </ItemGroup>
 
@@ -15,6 +18,7 @@
     <ProjectReference Include="..\Clarity.Ingestion\Clarity.Ingestion.csproj" />
     <ProjectReference Include="..\Clarity.Analysis\Clarity.Analysis.csproj" />
     <ProjectReference Include="..\Clarity.ChampionAdvisor\Clarity.ChampionAdvisor.csproj" />
+    <ProjectReference Include="..\Clarity.AiCoach\Clarity.AiCoach.csproj" />
     <ProjectReference Include="..\Clarity.Persistence\Clarity.Persistence.csproj" />
     <ProjectReference Include="..\Clarity.Domain\Clarity.Domain.csproj" />
   </ItemGroup>

@@ -28,6 +28,18 @@ namespace Clarity.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("CurrentRankDivision")
+                        .HasColumnType("text")
+                        .HasColumnName("current_rank_division");
+
+                    b.Property<int?>("CurrentRankLeaguePoints")
+                        .HasColumnType("integer")
+                        .HasColumnName("current_rank_league_points");
+
+                    b.Property<string>("CurrentRankTier")
+                        .HasColumnType("text")
+                        .HasColumnName("current_rank_tier");
+
                     b.Property<bool>("IsVerified")
                         .HasColumnType("boolean")
                         .HasColumnName("is_verified");
@@ -64,6 +76,10 @@ namespace Clarity.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("riot_tag_line");
 
+                    b.Property<long>("SummonerLevel")
+                        .HasColumnType("bigint")
+                        .HasColumnName("summoner_level");
+
                     b.HasKey("Id")
                         .HasName("pk_accounts");
 
@@ -75,6 +91,51 @@ namespace Clarity.Persistence.Migrations
                         .HasDatabaseName("ix_accounts_puuid");
 
                     b.ToTable("accounts", "ingestion");
+                });
+
+            modelBuilder.Entity("Clarity.Domain.Entities.AiCoachInteraction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CitedInsightIds")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("cited_insight_ids");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<bool>("GuardrailFallbackUsed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("guardrail_fallback_used");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("question");
+
+                    b.Property<string>("Response")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("response");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_coach_interactions");
+
+                    b.HasIndex("CreatedAtUtc")
+                        .HasDatabaseName("ix_ai_coach_interactions_created_at_utc");
+
+                    b.HasIndex("PlayerId")
+                        .HasDatabaseName("ix_ai_coach_interactions_player_id");
+
+                    b.ToTable("ai_coach_interactions", "profile");
                 });
 
             modelBuilder.Entity("Clarity.Domain.Entities.Alternative", b =>
@@ -129,6 +190,10 @@ namespace Clarity.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("champion_name");
 
+                    b.Property<decimal>("ComboComplexity")
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("combo_complexity");
+
                     b.Property<DateTimeOffset>("LastReviewedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_reviewed_at_utc");
@@ -140,6 +205,10 @@ namespace Clarity.Persistence.Migrations
                     b.Property<decimal>("MechanicalDifficulty")
                         .HasColumnType("numeric(5,4)")
                         .HasColumnName("mechanical_difficulty");
+
+                    b.Property<decimal>("MetaStrength")
+                        .HasColumnType("numeric(5,4)")
+                        .HasColumnName("meta_strength");
 
                     b.Property<string>("PatchVersion")
                         .IsRequired()
@@ -1012,6 +1081,37 @@ namespace Clarity.Persistence.Migrations
                     b.ToTable("training_goals", "profile");
                 });
 
+            modelBuilder.Entity("Clarity.Persistence.Entities.ReconstructedTimeline", b =>
+                {
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("match_id");
+
+                    b.Property<DateTimeOffset>("ComputedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("computed_at_utc");
+
+                    b.Property<string>("EngineVersion")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("engine_version");
+
+                    b.Property<string>("NormalizedEventsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("normalized_events_json");
+
+                    b.Property<string>("ParticipantFramesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("participant_frames_json");
+
+                    b.HasKey("MatchId")
+                        .HasName("pk_reconstructed_timelines");
+
+                    b.ToTable("reconstructed_timelines", "analysis");
+                });
+
             modelBuilder.Entity("Clarity.Domain.Entities.Account", b =>
                 {
                     b.HasOne("Clarity.Domain.Entities.Player", null)
@@ -1020,6 +1120,16 @@ namespace Clarity.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_accounts_players_player_id");
+                });
+
+            modelBuilder.Entity("Clarity.Domain.Entities.AiCoachInteraction", b =>
+                {
+                    b.HasOne("Clarity.Domain.Entities.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_coach_interactions_players_player_id");
                 });
 
             modelBuilder.Entity("Clarity.Domain.Entities.Alternative", b =>
@@ -1258,6 +1368,16 @@ namespace Clarity.Persistence.Migrations
                         .HasForeignKey("PreventionRuleId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_training_goals_prevention_rules_prevention_rule_id");
+                });
+
+            modelBuilder.Entity("Clarity.Persistence.Entities.ReconstructedTimeline", b =>
+                {
+                    b.HasOne("Clarity.Domain.Entities.Match", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_reconstructed_timelines_matches_match_id");
                 });
 
             modelBuilder.Entity("Clarity.Domain.Entities.Player", b =>

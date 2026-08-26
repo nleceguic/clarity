@@ -22,6 +22,7 @@ public sealed class ClarityDbContext(DbContextOptions<ClarityDbContext> options)
     public DbSet<PlayerKnowledgeState> PlayerKnowledgeStates => Set<PlayerKnowledgeState>();
     public DbSet<DecisionPoint> DecisionPoints => Set<DecisionPoint>();
     public DbSet<Insight> Insights => Set<Insight>();
+    public DbSet<Entities.ReconstructedTimeline> ReconstructedTimelines => Set<Entities.ReconstructedTimeline>();
 
     public DbSet<Pattern> Patterns => Set<Pattern>();
     public DbSet<RootCause> RootCauses => Set<RootCause>();
@@ -29,6 +30,7 @@ public sealed class ClarityDbContext(DbContextOptions<ClarityDbContext> options)
     public DbSet<TrainingGoal> TrainingGoals => Set<TrainingGoal>();
     public DbSet<PlayerProfile> PlayerProfiles => Set<PlayerProfile>();
     public DbSet<DuoProfile> DuoProfiles => Set<DuoProfile>();
+    public DbSet<AiCoachInteraction> AiCoachInteractions => Set<AiCoachInteraction>();
 
     public DbSet<ChampionProfile> ChampionProfiles => Set<ChampionProfile>();
     public DbSet<ChampionRecommendation> ChampionRecommendations => Set<ChampionRecommendation>();
