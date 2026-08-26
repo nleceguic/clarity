@@ -17,7 +17,7 @@
 - **No `decision quality` aggregate exists anywhere in the backend** — not in `PlayerProfileResponse`, not in the `PlayerProfile` domain entity (`src/Clarity.Domain/Entities/PlayerProfile.cs`, 8 scalar fields, none of them a quality score). The dashboard's "decision quality" stat (§27 point 9) has no source. Per the phase constraints ("tell me rather than silently changing the backend contract"), Task 3 renders this stat as an explicit "not yet available from the API" state rather than fabricating a client-side aggregate (which would also violate the phase's own "no business logic in the frontend" rule) or silently dropping the requirement.
 - **`GET /api/v1/champions/recommendations` is honestly empty in the current backend** — `ChampionsController`'s own doc comment says the Fit Score/bucketer engines exist but nothing yet computes real `ChampionRecommendation` rows in production. The frontend renders all four bucket sections unconditionally (each with its own empty state) rather than only showing buckets that happen to have data — this is what "all four buckets render" in the E2E acceptance criterion means here, and it's the only honest reading given this documented gap.
 - **The API sets no CORS headers** (`grep`-confirmed against `Program.cs` — no `AddCors`/`UseCors`). Rather than requiring a backend change (out of scope this phase) or fighting the browser's CORS policy, `next.config.ts` proxies `/api/v1/*` to the real API server-side (`rewrites()`), so browser requests stay same-origin. Disclosed here since it's a real cross-boundary discovery, even though it's fully resolved on the frontend side.
-- **No seeding mechanism exists** for realistic Match/Decision/Pattern/ChampionRecommendation data (confirmed: no seed scripts anywhere in `src/`, `infrastructure/`, or `docs/`), and the real ingestion pipeline needs a live Riot API key and an async Worker run — not usable for a deterministic E2E fixture. Per the "only touch `frontend/`" constraint, Task 9 builds a minimal **direct-SQL seed script living entirely under `frontend/e2e/`**, derived field-for-field from the real EF Core schema (`ClarityDbContextModelSnapshot.cs` + the `*Configuration.cs` files — table/column names below are read from there, not guessed). This is a disclosed trade-off: it couples an E2E fixture to the backend's internal schema (not a stable contract, unlike the versioned REST API), which is acceptable for throwaway/regeneratable test data but will need updating if that schema changes — flagged explicitly rather than silently built.
+- **No seeding mechanism exists** for realistic Match/Decision/Pattern/ChampionRecommendation data (confirmed: no seed scripts anywhere in `src/`, `infrastructure/`, or `docs/`), and the real ingestion pipeline needs a live Riot API key and an async Worker run — not usable for a deterministic E2E fixture. Per the "only touch `frontend/`" constraint, Task 7 builds a minimal **direct-SQL seed script living entirely under `frontend/e2e/`**, derived field-for-field from the real EF Core schema (`ClarityDbContextModelSnapshot.cs` + the `*Configuration.cs` files — table/column names below are read from there, not guessed). This is a disclosed trade-off: it couples an E2E fixture to the backend's internal schema (not a stable contract, unlike the versioned REST API), which is acceptable for throwaway/regeneratable test data but will need updating if that schema changes — flagged explicitly rather than silently built.
 - **Hand-written TypeScript types**, not OpenAPI codegen — the phase prompt explicitly allows either. Every `Clarity.Contracts` record was read directly from source (`src/Clarity.Contracts/**/*.cs`) so the TS shapes are exact, not guessed, and this avoids taking on a codegen toolchain dependency for four pages' worth of types.
 - ASP.NET Core's default MVC JSON serializer (no `AddJsonOptions` override found in `Program.cs`) uses **camelCase property names** and calls `.ToString()` on every enum before it reaches a DTO (confirmed in each controller, e.g. `pattern.Trend.ToString()`) — so wire values are exact PascalCase enum member names as strings (e.g. `"Increasing"`, `"BestFit"`, `"GankError"`, `"Good"`). TS types below use camelCase fields and string-literal unions matching the real enum members from `src/Clarity.Domain/Enums/*.cs`, `src/Clarity.Domain/ValueObjects/DecisionQuality.cs`, `src/Clarity.Domain/Entities/{Pattern,RootCause,ChampionRecommendation}.cs`.
 - **`ChampionFitBucket` enum values are `BestFit`/`Potential`/`Challenge`/`Avoid`** (PascalCase, no spaces) — the spec's display labels ("BEST FIT", "POTENTIAL", "CHALLENGE", "AVOID") are a presentation concern, handled by one small display-label map in the champions page, not by changing the wire format.
@@ -830,7 +830,7 @@ export default function DashboardPage() {
 
 - [ ] **Step 7: Verify the dashboard renders against a running stack**
 
-Run `docker compose -f infrastructure/docker-compose.yml up -d postgres redis api` and `cd frontend && npm run dev`, then load `http://localhost:3000/dashboard` in a browser. Expect either populated stats or the insufficient-data/unavailable states (Task 9 seeds real data — before that, expect every card to show its unavailable state, and confirm none of them render blank/crash). Stop both processes afterward.
+Run `docker compose -f infrastructure/docker-compose.yml up -d postgres redis api` and `cd frontend && npm run dev`, then load `http://localhost:3000/dashboard` in a browser. Expect either populated stats or the insufficient-data/unavailable states (Task 7 seeds real data — before that, expect every card to show its unavailable state, and confirm none of them render blank/crash). Stop both processes afterward.
 
 - [ ] **Step 8: Commit**
 
@@ -1154,16 +1154,24 @@ git commit -m "feat(frontend): training page with goal card and prevention-rule 
 
 ---
 
-### Task 6: Match report page (result, decision quality breakdown, strengths, errors, root causes)
+### Task 6: Match report page with embedded interactive timeline and gated replay button
+
+This task is deliberately one unit, not three: the match report page imports `DecisionQualityBreakdown`, `MatchTimeline`, and `ReplayButton` directly, and click-to-jump only makes sense once the page's state (`highlightedDecisionId`) exists. Splitting these into separate tasks would leave every intermediate commit failing `npm run build` — not a real defect, just an artifact of task boundaries — so they land together as one reviewable, buildable unit instead.
 
 **Files:**
 - Create: `frontend/components/matches/DecisionQualityBreakdown.tsx`
 - Create: `frontend/components/matches/DecisionQualityBreakdown.test.tsx`
+- Create: `frontend/components/matches/ReplayButton.tsx`
+- Create: `frontend/components/matches/ReplayButton.test.tsx`
+- Create: `frontend/components/matches/MatchTimeline.tsx`
+- Create: `frontend/components/matches/MatchTimeline.test.tsx`
 - Create: `frontend/app/matches/[id]/page.tsx`
 
 **Interfaces:**
-- Consumes: `api.getMatch`, `api.getDecisions`, `api.getInsights` (Task 2).
-- Produces: `<DecisionQualityBreakdown decisions>` — a grouped count by `qualityLevel`, consumed visually alongside Task 7's timeline on the same page.
+- Consumes: `api.getMatch`, `api.getDecisions`, `api.getInsights`, `api.getTimeline`, `TimelineEventResponse`, `DecisionPointResponse` (Task 2).
+- Produces: `<DecisionQualityBreakdown decisions>` — a grouped count by `qualityLevel`.
+- Produces: `<ReplayButton matchId>` — renders nothing until a real signal exists.
+- Produces: `<MatchTimeline events, decisions, durationSeconds, onEventSelect: (decisionId: string) => void>` — renders **both** raw timeline events (kills, objectives, wards — from `/timeline`) and decision points (ganks, recalls, errors, good decisions — from `/decisions`) on one merged, sorted time axis, since Riot's Timeline API has no event type for "recall" or "gank" — those only exist as `DecisionPoint.Type` values, confirmed by reading `src/Clarity.Domain/Enums/DecisionPointType.cs` and the `NormalizedGameEvent` subtypes under `src/Clarity.Analysis/GameState/Models/Events/`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1253,143 +1261,62 @@ export function DecisionQualityBreakdown({ decisions }: DecisionQualityBreakdown
 Run: `cd frontend && npm run test -- DecisionQualityBreakdown`
 Expected: PASS.
 
-- [ ] **Step 5: Build the match report page (timeline embedded in Task 7)**
+- [ ] **Step 5: Write the failing test for `ReplayButton`**
 
 ```typescript
-// frontend/app/matches/[id]/page.tsx
-"use client";
+// frontend/components/matches/ReplayButton.test.tsx
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { ReplayButton } from "./ReplayButton";
 
-import { use, useState } from "react";
-import useSWR from "swr";
-import { api } from "@/lib/api-client";
-import { DecisionQualityBreakdown } from "@/components/matches/DecisionQualityBreakdown";
-import { MatchTimeline } from "@/components/matches/MatchTimeline";
-import { ReplayButton } from "@/components/matches/ReplayButton";
-import { formatDate } from "@/lib/format";
+describe("ReplayButton", () => {
+  it("renders nothing when no local replay signal is available", () => {
+    render(<ReplayButton matchId="m1" />);
+    expect(screen.queryByRole("button", { name: /View in Replay/ })).not.toBeInTheDocument();
+  });
+});
+```
 
-export default function MatchReportPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  const match = useSWR(["match", id], () => api.getMatch(id));
-  const decisions = useSWR(["decisions", id], () => api.getDecisions(id));
-  const insights = useSWR(["insights", id], () => api.getInsights(id));
-  const timeline = useSWR(["timeline", id], () => api.getTimeline(id));
-  const [highlightedDecisionId, setHighlightedDecisionId] = useState<string | null>(null);
+- [ ] **Step 6: Run it and confirm it fails**
 
-  if (match.error) {
-    return <p className="text-severity-high">Match not found, or you weren&apos;t a participant in it.</p>;
-  }
+Run: `cd frontend && npm run test -- ReplayButton`
+Expected: FAIL — module not found.
 
-  if (!match.data || !decisions.data || !insights.data || !timeline.data) {
-    return <p className="text-primary-blue/60">Loading match report…</p>;
+- [ ] **Step 7: Implement `ReplayButton`**
+
+Phase 17 (Desktop Agent) is what will report a locally-available `.rofl` file. No such signal exists yet, so this component's "check" is a single, obviously-temporary constant to swap later — never a disabled/broken link shown to the user, per the phase's explicit instruction.
+
+```typescript
+// frontend/components/matches/ReplayButton.tsx
+/**
+ * Phase 17 (Desktop Agent) will report whether a local .rofl file matching this match exists.
+ * Until that signal exists, this always returns false — the button is hidden entirely (never a
+ * disabled/broken link), per the phase's explicit instruction. Swap this function's body for a
+ * real desktop-agent check in Phase 17; no other file needs to change.
+ */
+function hasLocalReplayAvailable(_matchId: string): boolean {
+  return false;
+}
+
+export function ReplayButton({ matchId }: { matchId: string }) {
+  if (!hasLocalReplayAvailable(matchId)) {
+    return null;
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-navy">
-            {match.data.win ? "Victory" : "Defeat"} — {formatDate(match.data.gameStartUtc)}
-          </h1>
-          <p className="text-sm text-primary-blue/70">
-            Champion {match.data.championId} · {match.data.role} · {Math.round(match.data.durationSeconds / 60)} min
-          </p>
-        </div>
-        <ReplayButton matchId={id} />
-      </div>
-
-      <section>
-        <h2 className="text-sm font-medium text-primary-blue">Decision quality breakdown</h2>
-        <div className="mt-2">
-          <DecisionQualityBreakdown decisions={decisions.data} />
-        </div>
-      </section>
-
-      {timeline.data.isAvailable ? (
-        <section>
-          <h2 className="text-sm font-medium text-primary-blue">Timeline</h2>
-          <MatchTimeline
-            events={timeline.data.events ?? []}
-            decisions={decisions.data}
-            durationSeconds={match.data.durationSeconds}
-            onEventSelect={setHighlightedDecisionId}
-          />
-        </section>
-      ) : (
-        <p className="text-sm text-primary-blue/60">{timeline.data.unavailableReason}</p>
-      )}
-
-      <section className="space-y-2">
-        <h2 className="text-sm font-medium text-primary-blue">Decisions</h2>
-        {decisions.data.map((decision) => (
-          <div
-            key={decision.id}
-            id={`decision-${decision.id}`}
-            className={`rounded-lg border p-4 transition-colors ${
-              highlightedDecisionId === decision.id
-                ? "border-accent-blue bg-accent-blue/10"
-                : "border-primary-blue/10 bg-surface"
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="font-medium text-navy">{decision.type}</span>
-              <span className="text-sm text-primary-blue/70">{decision.qualityLevel}</span>
-            </div>
-            {decision.errors.map((error, index) => (
-              <p key={index} className="mt-1 text-sm text-severity-high">
-                {error.taxonomyCode}
-                {error.probableCause ? ` — ${error.probableCause}` : ""}
-              </p>
-            ))}
-            {decision.strengths.map((strength, index) => (
-              <p key={index} className="mt-1 text-sm text-severity-low">
-                {strength.category}
-              </p>
-            ))}
-          </div>
-        ))}
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-sm font-medium text-primary-blue">Key moments</h2>
-        {insights.data.length === 0 ? (
-          <p className="text-sm text-primary-blue/60">No additional insights recorded for this match.</p>
-        ) : (
-          insights.data.map((insight) => (
-            <p key={insight.id} className="text-sm text-navy">
-              {insight.summary}
-            </p>
-          ))
-        )}
-      </section>
-    </div>
+    <button type="button" className="rounded bg-accent-blue px-3 py-1.5 text-sm text-white hover:bg-primary-blue">
+      View in Replay
+    </button>
   );
 }
 ```
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 8: Run the test and confirm it passes**
 
-```bash
-git add frontend/
-git commit -m "feat(frontend): match report page with decision quality breakdown and insights"
-```
+Run: `cd frontend && npm run test -- ReplayButton`
+Expected: PASS.
 
-(`MatchTimeline` and `ReplayButton` are imported here but implemented in Tasks 7–8; the page will not compile standalone until those land — acceptable within one phase's task sequence, same as any multi-file feature. Task 7's Step 1 is the next step taken.)
-
----
-
-### Task 7: Interactive timeline component (embedded, click-to-jump)
-
-**Files:**
-- Create: `frontend/components/matches/MatchTimeline.tsx`
-- Create: `frontend/components/matches/MatchTimeline.test.tsx`
-
-**Interfaces:**
-- Consumes: `TimelineEventResponse[]`, `DecisionPointResponse[]` (Task 2).
-- Produces: `<MatchTimeline events, decisions, durationSeconds, onEventSelect: (decisionId: string) => void>`.
-
-Renders **both** raw timeline events (kills, objectives, wards — from `/timeline`) and decision points (ganks, recalls, errors, good decisions — from `/decisions`) on one merged, sorted time axis, since Riot's Timeline API has no event type for "recall" or "gank" — those only exist as `DecisionPoint.Type` values, confirmed by reading `src/Clarity.Domain/Enums/DecisionPointType.cs` and the `NormalizedGameEvent` subtypes under `src/Clarity.Analysis/GameState/Models/Events/`.
-
-- [ ] **Step 1: Write the failing tests**
+- [ ] **Step 9: Write the failing tests for `MatchTimeline`**
 
 ```typescript
 // frontend/components/matches/MatchTimeline.test.tsx
@@ -1437,12 +1364,12 @@ describe("MatchTimeline", () => {
 });
 ```
 
-- [ ] **Step 2: Run it and confirm it fails**
+- [ ] **Step 10: Run it and confirm it fails**
 
 Run: `cd frontend && npm run test -- MatchTimeline`
 Expected: FAIL — module not found.
 
-- [ ] **Step 3: Implement `MatchTimeline`**
+- [ ] **Step 11: Implement `MatchTimeline`**
 
 ```typescript
 // frontend/components/matches/MatchTimeline.tsx
@@ -1515,120 +1442,156 @@ export function MatchTimeline({ events, decisions, durationSeconds, onEventSelec
 }
 ```
 
-- [ ] **Step 4: Run the test and confirm it passes**
+- [ ] **Step 12: Run the test and confirm it passes**
 
 Run: `cd frontend && npm run test -- MatchTimeline`
 Expected: PASS.
 
-- [ ] **Step 5: Wire click-to-jump scroll behavior in the match report page**
-
-Modify `frontend/app/matches/[id]/page.tsx`'s `setHighlightedDecisionId` call site — replace the bare `setHighlightedDecisionId` prop with a wrapper that also scrolls:
+- [ ] **Step 13: Build the match report page, wiring all three components together**
 
 ```typescript
-// frontend/app/matches/[id]/page.tsx — replace the onEventSelect prop passed to MatchTimeline
-onEventSelect={(decisionId) => {
-  setHighlightedDecisionId(decisionId);
-  document.getElementById(`decision-${decisionId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-}}
-```
+// frontend/app/matches/[id]/page.tsx
+"use client";
 
-- [ ] **Step 6: Commit**
+import { use, useState } from "react";
+import useSWR from "swr";
+import { api } from "@/lib/api-client";
+import { DecisionQualityBreakdown } from "@/components/matches/DecisionQualityBreakdown";
+import { MatchTimeline } from "@/components/matches/MatchTimeline";
+import { ReplayButton } from "@/components/matches/ReplayButton";
+import { formatDate } from "@/lib/format";
 
-```bash
-git add frontend/
-git commit -m "feat(frontend): interactive match timeline merging game events and decision points"
-```
+export default function MatchReportPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const match = useSWR(["match", id], () => api.getMatch(id));
+  const decisions = useSWR(["decisions", id], () => api.getDecisions(id));
+  const insights = useSWR(["insights", id], () => api.getInsights(id));
+  const timeline = useSWR(["timeline", id], () => api.getTimeline(id));
+  const [highlightedDecisionId, setHighlightedDecisionId] = useState<string | null>(null);
 
----
+  if (match.error) {
+    return <p className="text-severity-high">Match not found, or you weren&apos;t a participant in it.</p>;
+  }
 
-### Task 8: Replay button, gated behind a not-yet-available signal
-
-**Files:**
-- Create: `frontend/components/matches/ReplayButton.tsx`
-- Create: `frontend/components/matches/ReplayButton.test.tsx`
-
-**Interfaces:**
-- Produces: `<ReplayButton matchId>` — renders nothing until a real signal exists.
-
-Phase 17 (Desktop Agent) is what will report a locally-available `.rofl` file. No such signal exists yet, so this component's "check" is a single, obviously-temporary constant to swap later — never a disabled/broken link shown to the user, per the phase's explicit instruction.
-
-- [ ] **Step 1: Write the failing tests**
-
-```typescript
-// frontend/components/matches/ReplayButton.test.tsx
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { ReplayButton } from "./ReplayButton";
-
-describe("ReplayButton", () => {
-  it("renders nothing when no local replay signal is available", () => {
-    render(<ReplayButton matchId="m1" />);
-    expect(screen.queryByRole("button", { name: /View in Replay/ })).not.toBeInTheDocument();
-  });
-});
-```
-
-- [ ] **Step 2: Run it and confirm it fails**
-
-Run: `cd frontend && npm run test -- ReplayButton`
-Expected: FAIL — module not found.
-
-- [ ] **Step 3: Implement `ReplayButton`**
-
-```typescript
-// frontend/components/matches/ReplayButton.tsx
-/**
- * Phase 17 (Desktop Agent) will report whether a local .rofl file matching this match exists.
- * Until that signal exists, this always returns false — the button is hidden entirely (never a
- * disabled/broken link), per the phase's explicit instruction. Swap this function's body for a
- * real desktop-agent check in Phase 17; no other file needs to change.
- */
-function hasLocalReplayAvailable(_matchId: string): boolean {
-  return false;
-}
-
-export function ReplayButton({ matchId }: { matchId: string }) {
-  if (!hasLocalReplayAvailable(matchId)) {
-    return null;
+  if (!match.data || !decisions.data || !insights.data || !timeline.data) {
+    return <p className="text-primary-blue/60">Loading match report…</p>;
   }
 
   return (
-    <button type="button" className="rounded bg-accent-blue px-3 py-1.5 text-sm text-white hover:bg-primary-blue">
-      View in Replay
-    </button>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-semibold text-navy">
+            {match.data.win ? "Victory" : "Defeat"} — {formatDate(match.data.gameStartUtc)}
+          </h1>
+          <p className="text-sm text-primary-blue/70">
+            Champion {match.data.championId} · {match.data.role} · {Math.round(match.data.durationSeconds / 60)} min
+          </p>
+        </div>
+        <ReplayButton matchId={id} />
+      </div>
+
+      <section>
+        <h2 className="text-sm font-medium text-primary-blue">Decision quality breakdown</h2>
+        <div className="mt-2">
+          <DecisionQualityBreakdown decisions={decisions.data} />
+        </div>
+      </section>
+
+      {timeline.data.isAvailable ? (
+        <section>
+          <h2 className="text-sm font-medium text-primary-blue">Timeline</h2>
+          <MatchTimeline
+            events={timeline.data.events ?? []}
+            decisions={decisions.data}
+            durationSeconds={match.data.durationSeconds}
+            onEventSelect={(decisionId) => {
+              setHighlightedDecisionId(decisionId);
+              document.getElementById(`decision-${decisionId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+            }}
+          />
+        </section>
+      ) : (
+        <p className="text-sm text-primary-blue/60">{timeline.data.unavailableReason}</p>
+      )}
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium text-primary-blue">Decisions</h2>
+        {decisions.data.map((decision) => (
+          <div
+            key={decision.id}
+            id={`decision-${decision.id}`}
+            className={`rounded-lg border p-4 transition-colors ${
+              highlightedDecisionId === decision.id
+                ? "border-accent-blue bg-accent-blue/10"
+                : "border-primary-blue/10 bg-surface"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-medium text-navy">{decision.type}</span>
+              <span className="text-sm text-primary-blue/70">{decision.qualityLevel}</span>
+            </div>
+            {decision.errors.map((error, index) => (
+              <p key={index} className="mt-1 text-sm text-severity-high">
+                {error.taxonomyCode}
+                {error.probableCause ? ` — ${error.probableCause}` : ""}
+              </p>
+            ))}
+            {decision.strengths.map((strength, index) => (
+              <p key={index} className="mt-1 text-sm text-severity-low">
+                {strength.category}
+              </p>
+            ))}
+          </div>
+        ))}
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium text-primary-blue">Key moments</h2>
+        {insights.data.length === 0 ? (
+          <p className="text-sm text-primary-blue/60">No additional insights recorded for this match.</p>
+        ) : (
+          insights.data.map((insight) => (
+            <p key={insight.id} className="text-sm text-navy">
+              {insight.summary}
+            </p>
+          ))
+        )}
+      </section>
+    </div>
   );
 }
 ```
 
-- [ ] **Step 4: Run the test and confirm it passes**
-
-Run: `cd frontend && npm run test -- ReplayButton`
-Expected: PASS.
-
-- [ ] **Step 5: Run the full test suite**
+- [ ] **Step 14: Run the full test suite**
 
 Run: `cd frontend && npm run test`
-Expected: every test file (api-client, StatCard, ChampionBucketSection, TrainingGoalCard, DecisionQualityBreakdown, MatchTimeline, ReplayButton) PASSES.
+Expected: every test file (api-client, StatCard, ChampionBucketSection, TrainingGoalCard, DecisionQualityBreakdown, ReplayButton, MatchTimeline) PASSES.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 15: Verify the page builds**
+
+Run: `cd frontend && npm run build`
+Expected: build succeeds with no type errors — this is the check that would have failed had these three pieces been left as separate tasks.
+
+- [ ] **Step 16: Commit**
 
 ```bash
 git add frontend/
-git commit -m "feat(frontend): gate the replay button behind a not-yet-available desktop-agent signal"
+git commit -m "feat(frontend): match report page with decision quality breakdown, interactive timeline, and gated replay button"
 ```
 
 ---
 
-### Task 9: E2E fixture data (direct-SQL seed, disclosed trade-off)
+### Task 7: E2E fixture data (direct-SQL seed, disclosed trade-off)
 
 **Files:**
 - Create: `frontend/e2e/fixtures/seed.sql`
 - Create: `frontend/e2e/fixtures/seed.ts`
 
 **Interfaces:**
-- Produces: a `seed(connectionString: string): Promise<void>` function Task 10's Playwright global setup calls before the E2E spec runs.
+- Produces: a `seed(connectionString: string): Promise<void>` function Task 8's Playwright global setup calls before the E2E spec runs.
 
-This inserts one full realistic match (for `DEV_PLAYER_ID`, Task 2) directly into Postgres: a `Player`/`Account`/`Match`/`Participant`, a `reconstructed_timelines` row (kills + a dragon objective + a ward, as JSON, camelCase, matching `GameStateJsonOptions`), two `decision_points` (one `Gank`/`Bad` with a `GankError`, one `ObjectiveContest`/`Good` with a strength), one `insights` row, and one `Pattern`+`RootCause`+`PreventionRule` (left inactive — Task 10's spec doesn't exercise the accept flow) — deliberately **not** 10+ matches, so the dashboard's real "insufficient data" states (an explicit, spec-required edge case) get exercised by the same E2E run rather than needing separate mock-only coverage. One `ChampionRecommendation` row is seeded directly (bypassing the documented, out-of-scope generation gap) so the "BEST FIT" bucket has at least one real card for the E2E assertion; the other three buckets are expected to render their empty state.
+This inserts one full realistic match (for `DEV_PLAYER_ID`, Task 2) directly into Postgres: a `Player`/`Account`/`Match`/`Participant`, a `reconstructed_timelines` row (kills + a dragon objective + a ward, as JSON, camelCase, matching `GameStateJsonOptions`), two `decision_points` (one `Gank`/`Bad` with a `GankError`, one `ObjectiveContest`/`Good` with a strength), one `insights` row, and one `Pattern`+`RootCause`+`PreventionRule` (left inactive — Task 8's spec doesn't exercise the accept flow) — deliberately **not** 10+ matches, so the dashboard's real "insufficient data" states (an explicit, spec-required edge case) get exercised by the same E2E run rather than needing separate mock-only coverage. One `ChampionRecommendation` row is seeded directly (bypassing the documented, out-of-scope generation gap) so the "BEST FIT" bucket has at least one real card for the E2E assertion; the other three buckets are expected to render their empty state.
 
 - [ ] **Step 1: Write `seed.sql`**
 
@@ -1771,7 +1734,7 @@ git commit -m "test(frontend): direct-SQL E2E fixture seed for one realistic mat
 
 ---
 
-### Task 10: Playwright E2E happy path
+### Task 8: Playwright E2E happy path
 
 **Files:**
 - Create: `frontend/playwright.config.ts`
@@ -1868,7 +1831,7 @@ git commit -m "test(frontend): Playwright E2E happy path against the real docker
 
 ---
 
-### Task 11: CI wiring and final validation
+### Task 9: CI wiring and final validation
 
 **Files:**
 - Modify: `.github/workflows/ci.yml`
@@ -1910,7 +1873,7 @@ git commit -m "test(frontend): Playwright E2E happy path against the real docker
         run: npm run build
 ```
 
-E2E is intentionally **not** added to CI in this step — it needs the full docker-compose stack (Postgres + API) plus a migrated, seeded database, which is a heavier CI setup than this phase's scope covers; it runs locally per Task 10 Step 5. Flagged here rather than silently skipped.
+E2E is intentionally **not** added to CI in this step — it needs the full docker-compose stack (Postgres + API) plus a migrated, seeded database, which is a heavier CI setup than this phase's scope covers; it runs locally per Task 8 Step 5. Flagged here rather than silently skipped.
 
 - [ ] **Step 2: Run the full local validation pass**
 
@@ -1920,7 +1883,7 @@ cd frontend && npm run lint && npm run test && npm run build
 
 Expected: all three PASS with zero errors.
 
-- [ ] **Step 3: Re-run the Playwright E2E test one more time end-to-end** (Task 10 Step 5's exact commands) to confirm nothing regressed after the CI file change.
+- [ ] **Step 3: Re-run the Playwright E2E test one more time end-to-end** (Task 8 Step 5's exact commands) to confirm nothing regressed after the CI file change.
 
 - [ ] **Step 4: Commit**
 
@@ -1933,6 +1896,6 @@ git commit -m "ci: add frontend build/lint/test job alongside the existing .NET 
 
 ## Self-Review
 
-- **Spec coverage:** §3 brand (Task 1) — covered. Dashboard fields incl. insufficient-data (Task 3) — covered, with the one confirmed gap (decision quality) disclosed rather than guessed. Match report: result/decision-quality/strengths/errors/key-moments/root-causes (Task 6) — covered (root causes surface via `errors[].probableCause`, the real field that carries this; there is no separate root-cause field on `DecisionErrorResponse` beyond that, confirmed from `Clarity.Contracts/Matches/DecisionPointResponse.cs`). Interactive timeline, embedded, click-to-jump (Task 7) — covered. Replay button hidden until real signal (Task 8) — covered. Champion Advisor four buckets from structured fields, no AI Coach call (Task 4) — covered. Training goal + accept action (Task 5) — covered. SWR only (Tasks 3–7) — covered. Empty/loading/error states on every page (Tasks 3–7, each page has an `error`/loading branch) — covered. Component tests for dashboard/timeline/champion cards, populated + empty (Tasks 3, 4, 7) — covered; Task 5/6 add the same pattern for training/decision-breakdown even though not explicitly named, consistent with "every page" edge-case handling. Playwright E2E happy path (Task 10) — covered. CI coordination, no second workflow file (Task 11) — covered. No backend changes (verified: every task's Files list is under `frontend/` except Task 11's single `.github/workflows/ci.yml` edit, matching the phase's explicit exception).
+- **Spec coverage:** §3 brand (Task 1) — covered. Dashboard fields incl. insufficient-data (Task 3) — covered, with the one confirmed gap (decision quality) disclosed rather than guessed. Match report: result/decision-quality/strengths/errors/key-moments/root-causes, interactive timeline embedded with click-to-jump, and the gated replay button (all Task 6, merged deliberately — see the task's own note) — covered (root causes surface via `errors[].probableCause`, the real field that carries this; there is no separate root-cause field on `DecisionErrorResponse` beyond that, confirmed from `Clarity.Contracts/Matches/DecisionPointResponse.cs`). Champion Advisor four buckets from structured fields, no AI Coach call (Task 4) — covered. Training goal + accept action (Task 5) — covered. SWR only (Tasks 3–6) — covered. Empty/loading/error states on every page (Tasks 3–6, each page has an `error`/loading branch) — covered. Component tests for dashboard/timeline/champion cards, populated + empty (Tasks 3, 4, 6) — covered; Task 5/6 add the same pattern for training/decision-breakdown even though not explicitly named, consistent with "every page" edge-case handling. Playwright E2E happy path (Task 8) — covered. CI coordination, no second workflow file (Task 9) — covered. No backend changes (verified: every task's Files list is under `frontend/` except Task 9's single `.github/workflows/ci.yml` edit, matching the phase's explicit exception).
 - **Placeholder scan:** no TBD/TODO/"add error handling" left in any step; every step has real, complete code.
-- **Type consistency:** `DecisionQualityLevel`, `ChampionFitBucket`, `PatternTrend`, `MetricClassification`, `ErrorSeverity` string unions in `lib/api-client.ts` (Task 2) are reused verbatim (not redefined) by every component in Tasks 3–8 and by the seed SQL's literal values in Task 9 — checked field-by-field against the real C# enums.
+- **Type consistency:** `DecisionQualityLevel`, `ChampionFitBucket`, `PatternTrend`, `MetricClassification`, `ErrorSeverity` string unions in `lib/api-client.ts` (Task 2) are reused verbatim (not redefined) by every component in Tasks 3–6 and by the seed SQL's literal values in Task 7 — checked field-by-field against the real C# enums.
