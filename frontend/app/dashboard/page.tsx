@@ -23,6 +23,7 @@ export default function DashboardPage() {
   const topPattern = patterns.data.isAvailable ? patterns.data.patterns?.[0] : undefined;
   const topStrength = strengths.data.isAvailable ? strengths.data.strengths?.[0] : undefined;
   const currentFocus = training.data[0];
+  const hasNoPatterns = patterns.data.isAvailable && (patterns.data.patterns?.length ?? 0) === 0;
 
   return (
     <div className="space-y-6">
@@ -63,6 +64,11 @@ export default function DashboardPage() {
           gamesSampled={patterns.data.gamesSampled ?? 0}
           minimumRequired={patterns.data.minimumRequired ?? 10}
         />
+      )}
+      {hasNoPatterns && (
+        <p className="text-sm text-primary-blue/60">
+          No recurring patterns identified yet — check back after more matches are analyzed.
+        </p>
       )}
       {topPattern && (
         <div className="rounded-lg border border-primary-blue/10 bg-surface p-4">
