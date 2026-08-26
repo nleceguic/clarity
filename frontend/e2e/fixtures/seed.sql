@@ -41,14 +41,14 @@ INSERT INTO analysis."reconstructed_timelines" ("match_id", "computed_at_utc", "
 VALUES (
   '44444444-4444-4444-4444-444444444444',
   now(),
-  'e2e-fixture-1.0.0',
+  '1.0.0',
   '[
     {"timestamp":300000,"type":"CHAMPION_KILL","killerId":5,"victimId":1,"assistingParticipantIds":[],"position":{"x":4500,"y":9200},"bounty":300,"killStreakLength":1},
     {"timestamp":870000,"type":"WARD_PLACED","wardType":"CONTROL_WARD","creatorId":1},
     {"timestamp":1080000,"type":"ELITE_MONSTER_KILL","killerId":1,"killerTeamId":100,"monsterType":"DRAGON","monsterSubType":"FIRE_DRAGON","position":{"x":9800,"y":4400}}
   ]'::jsonb,
   '[
-    {"participantId":1,"championId":64,"championName":"Lee Sin","teamId":100,"teamPosition":"JUNGLE","frames":[
+    {"participantId":1,"puuid":"e2e-puuid-001","championId":64,"championName":"Lee Sin","teamId":100,"teamPosition":"JUNGLE","summoner1Id":11,"summoner2Id":4,"frames":[
       {"timestamp":0,"currentGold":500,"totalGold":500,"level":1,"xp":0,"minionsKilled":0,"jungleMinionsKilled":0},
       {"timestamp":600000,"currentGold":1450,"totalGold":1950,"level":6,"xp":2400,"minionsKilled":4,"jungleMinionsKilled":38}
     ]}
@@ -58,23 +58,23 @@ VALUES (
 -- Decision 1: a Bad gank with a GankError, at 10:00 — matches the eval golden dataset's shape
 -- (tests/Clarity.AiCoach.Evals/GoldenDataset.cs) for consistency across the codebase's fixtures.
 INSERT INTO analysis."decision_points" ("id", "participant_id", "timestamp_ms", "type", "observable_score", "true_state_score", "confidence", "engine_version", "quality", "quality_confidence")
-VALUES ('55555555-5555-5555-5555-555555555551', '77777777-7777-7777-7777-777777777777', 600000, 'Gank', 0.400, 0.300, 0.75, 'e2e-fixture-1.0.0', 'Bad', 0.75);
+VALUES ('55555555-5555-5555-5555-555555555551', '77777777-7777-7777-7777-777777777777', 600000, 'Gank', 0.400, 0.300, 0.75, '1.0.0', 'Bad', 0.75);
 
 INSERT INTO analysis."decisions" ("id", "decision_point_id", "action_description", "action_timestamp_ms")
 VALUES ('88888888-8888-8888-8888-888888888881', '55555555-5555-5555-5555-555555555551', 'Ganked bot lane before checking wave state', 600000);
 
 INSERT INTO analysis."errors" ("id", "decision_point_id", "taxonomy_code", "severity", "probable_cause", "confidence", "engine_version", "evidence_json")
-VALUES ('99999999-9999-9999-9999-999999999991', '55555555-5555-5555-5555-555555555551', 'GankError', 'Medium', 'No wave state check before committing to the gank.', 0.75, 'e2e-fixture-1.0.0', '[]'::jsonb);
+VALUES ('99999999-9999-9999-9999-999999999991', '55555555-5555-5555-5555-555555555551', 'GankError', 'Medium', 'No wave state check before committing to the gank.', 0.75, '1.0.0', '[]'::jsonb);
 
 -- Decision 2: a Good objective contest with a strength, at 18:00.
 INSERT INTO analysis."decision_points" ("id", "participant_id", "timestamp_ms", "type", "observable_score", "true_state_score", "confidence", "engine_version", "quality", "quality_confidence")
-VALUES ('55555555-5555-5555-5555-555555555552', '77777777-7777-7777-7777-777777777777', 1080000, 'ObjectiveContest', 0.850, 0.800, 0.80, 'e2e-fixture-1.0.0', 'Good', 0.80);
+VALUES ('55555555-5555-5555-5555-555555555552', '77777777-7777-7777-7777-777777777777', 1080000, 'ObjectiveContest', 0.850, 0.800, 0.80, '1.0.0', 'Good', 0.80);
 
 INSERT INTO analysis."strengths" ("id", "decision_point_id", "category", "confidence", "engine_version", "evidence_json")
-VALUES ('99999999-9999-9999-9999-999999999992', '55555555-5555-5555-5555-555555555552', 'ObjectiveSecuring', 0.80, 'e2e-fixture-1.0.0', '[]'::jsonb);
+VALUES ('99999999-9999-9999-9999-999999999992', '55555555-5555-5555-5555-555555555552', 'ObjectiveSecuring', 0.80, '1.0.0', '[]'::jsonb);
 
 INSERT INTO analysis."insights" ("id", "match_id", "participant_id", "decision_point_id", "summary", "classification", "confidence", "engine_version", "created_at_utc")
-VALUES ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '44444444-4444-4444-4444-444444444444', '77777777-7777-7777-7777-777777777777', '55555555-5555-5555-5555-555555555551', 'Died to a gank at 14:32 after overextending post-recall.', 'Deterministic', 0.80, 'e2e-fixture-1.0.0', now());
+VALUES ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '44444444-4444-4444-4444-444444444444', '77777777-7777-7777-7777-777777777777', '55555555-5555-5555-5555-555555555551', 'Died to a gank at 14:32 after overextending post-recall.', 'Deterministic', 0.80, '1.0.0', now());
 
 -- Player profile + one recurring pattern — deliberately under the Pattern Engine's minimum
 -- sample (only 1 match), so the dashboard's real "insufficient data" state renders for real.
@@ -85,7 +85,7 @@ INSERT INTO profile."patterns" ("id", "player_profile_id", "taxonomy_code", "occ
 VALUES ('33333333-3333-3333-3333-333333333333', '22222222-2222-2222-2222-222222222222', 'GankError', 1, 1, 1, 'Increasing', 0.750);
 
 INSERT INTO profile."root_causes" ("id", "pattern_id", "cause_description", "classification", "confidence", "engine_version")
-VALUES ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '33333333-3333-3333-3333-333333333333', 'Prioritizes immediate action over checking map state.', 'Deterministic', 0.75, 'e2e-fixture-1.0.0');
+VALUES ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '33333333-3333-3333-3333-333333333333', 'Prioritizes immediate action over checking map state.', 'Deterministic', 0.75, '1.0.0');
 
 INSERT INTO profile."prevention_rules" ("id", "pattern_id", "description", "is_active", "created_at_utc")
 VALUES ('cccccccc-cccc-cccc-cccc-cccccccccccc', '33333333-3333-3333-3333-333333333333',
@@ -100,4 +100,4 @@ INSERT INTO champion."champion_profiles" ("id", "champion_id", "champion_name", 
 VALUES ('dddddddd-dddd-dddd-dddd-dddddddddddd', 64, 'Lee Sin', '14.16', 0.8000, 0.7000, 0.6000, 0.4000, 0.5000, 0.7000, 0.7500, 0.6000, now());
 
 INSERT INTO champion."champion_recommendations" ("id", "player_profile_id", "champion_profile_id", "bucket", "fit_score", "meta_strength_score", "reason", "engine_version", "generated_at_utc")
-VALUES ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', '22222222-2222-2222-2222-222222222222', 'dddddddd-dddd-dddd-dddd-dddddddddddd', 'BestFit', 0.8200, 0.6000, 'Aggressive early-game skirmishing matches your tracked style profile.', 'e2e-fixture-1.0.0', now());
+VALUES ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', '22222222-2222-2222-2222-222222222222', 'dddddddd-dddd-dddd-dddd-dddddddddddd', 'BestFit', 0.8200, 0.6000, 'Aggressive early-game skirmishing matches your tracked style profile.', '1.0.0', now());
