@@ -3,11 +3,32 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Clarity.Persistence.Repositories;
 
+/// <summary>One decision point plus its full Spec §14/§15/§16 aggregate — the read-side mirror of <see cref="IDecisionPointRepository.AddAggregateAsync"/>, for the Phase 14 Matches API's decisions endpoint.</summary>
+public sealed record DecisionPointAggregate(
+    DecisionPoint DecisionPoint, Decision? Decision, IReadOnlyList<Alternative> Alternatives,
+    IReadOnlyList<Error> Errors, IReadOnlyList<Strength> Strengths);
+
 public interface IDecisionPointRepository
 {
     Task<DecisionPoint?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<List<DecisionPoint>> GetByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default);
     Task AddAsync(DecisionPoint decisionPoint, CancellationToken cancellationToken = default);
+
+    /// <summary>Every decision point for a participant, each with its full aggregate — batched (not N+1) via one query per child type, then zipped in memory.</summary>
+    Task<List<DecisionPointAggregate>> GetAggregatesByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Persists a full Spec §11 decision-point aggregate in one save — the <see cref="DecisionPoint"/>
+    /// row plus its 1—1 <see cref="Decision"/>, 1—N <see cref="Alternative"/>, 0—N <see cref="Error"/>
+    /// (Spec §15), and 0—N <see cref="Strength"/> (Spec §16) children. None of Decision/Alternative/
+    /// Error/Strength have a dedicated <see cref="DbSet{TEntity}"/> (they're accessed only through the
+    /// DecisionPoint aggregate root, per <see cref="ClarityDbContext"/>'s doc comment), so this is the
+    /// only write path for any of them.
+    /// </summary>
+    Task AddAggregateAsync(
+        DecisionPoint decisionPoint, Decision decision, IReadOnlyList<Alternative> alternatives,
+        IReadOnlyList<Error> errors, IReadOnlyList<Strength> strengths,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class DecisionPointRepository(ClarityDbContext dbContext) : IDecisionPointRepository
@@ -25,5 +46,55 @@ public sealed class DecisionPointRepository(ClarityDbContext dbContext) : IDecis
     {
         await dbContext.DecisionPoints.AddAsync(decisionPoint, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task AddAggregateAsync(
+        DecisionPoint decisionPoint, Decision decision, IReadOnlyList<Alternative> alternatives,
+        IReadOnlyList<Error> errors, IReadOnlyList<Strength> strengths,
+        CancellationToken cancellationToken = default)
+    {
+        await dbContext.DecisionPoints.AddAsync(decisionPoint, cancellationToken);
+        await dbContext.Set<Decision>().AddAsync(decision, cancellationToken);
+        await dbContext.Set<Alternative>().AddRangeAsync(alternatives, cancellationToken);
+        await dbContext.Set<Error>().AddRangeAsync(errors, cancellationToken);
+        await dbContext.Set<Strength>().AddRangeAsync(strengths, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<List<DecisionPointAggregate>> GetAggregatesByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default)
+    {
+        var decisionPoints = await dbContext.DecisionPoints
+            .Where(d => d.ParticipantId == participantId)
+            .OrderBy(d => d.TimestampMs)
+            .ToListAsync(cancellationToken);
+
+        if (decisionPoints.Count == 0)
+        {
+            return [];
+        }
+
+        var decisionPointIds = decisionPoints.Select(d => d.Id).ToList();
+
+        var decisions = await dbContext.Set<Decision>()
+            .Where(d => decisionPointIds.Contains(d.DecisionPointId))
+            .ToListAsync(cancellationToken);
+        var alternatives = await dbContext.Set<Alternative>()
+            .Where(a => decisionPointIds.Contains(a.DecisionPointId))
+            .ToListAsync(cancellationToken);
+        var errors = await dbContext.Set<Error>()
+            .Where(e => decisionPointIds.Contains(e.DecisionPointId))
+            .ToListAsync(cancellationToken);
+        var strengths = await dbContext.Set<Strength>()
+            .Where(s => decisionPointIds.Contains(s.DecisionPointId))
+            .ToListAsync(cancellationToken);
+
+        return decisionPoints
+            .Select(dp => new DecisionPointAggregate(
+                dp,
+                decisions.SingleOrDefault(d => d.DecisionPointId == dp.Id),
+                alternatives.Where(a => a.DecisionPointId == dp.Id).ToList(),
+                errors.Where(e => e.DecisionPointId == dp.Id).ToList(),
+                strengths.Where(s => s.DecisionPointId == dp.Id).ToList()))
+            .ToList();
     }
 }

@@ -1,0 +1,69 @@
+{
+  "metadata": { "dataVersion": "2", "matchId": "NA1_7700000002", "participants": ["puuid-d1", "puuid-d2", "puuid-d6", "puuid-d7"] },
+  "info": {
+    "endOfGameResult": "GameComplete",
+    "gameCreation": 1732300800000,
+    "gameDuration": 1800,
+    "gameEndTimestamp": 1732302600000,
+    "gameId": 7700000002,
+    "gameMode": "CLASSIC",
+    "gameName": "teambuilder-match-7700000002",
+    "gameStartTimestamp": 1732300800000,
+    "gameType": "MATCHED_GAME",
+    "gameVersion": "14.23.601.1234",
+    "mapId": 11,
+    "platformId": "NA1",
+    "queueId": 420,
+    "tournamentCode": "",
+    "participants": [
+      {
+        "puuid": "puuid-d1", "participantId": 1, "summonerId": "s1", "summonerName": "",
+        "riotIdGameName": "Observer", "riotIdTagline": "NA1", "championId": 1, "championName": "Viego",
+        "champLevel": 12, "teamId": 100, "teamPosition": "JUNGLE", "lane": "JUNGLE", "role": "NONE",
+        "kills": 3, "deaths": 1, "assists": 2, "win": true,
+        "goldEarned": 8000, "goldSpent": 7000, "totalMinionsKilled": 20, "neutralMinionsKilled": 90,
+        "visionScore": 20, "totalDamageDealtToChampions": 9000, "damageDealtToObjectives": 3000, "totalDamageTaken": 5000,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 11, "summoner2Id": 4,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      },
+      {
+        "puuid": "puuid-d2", "participantId": 2, "summonerId": "s2", "summonerName": "",
+        "riotIdGameName": "Ally", "riotIdTagline": "NA1", "championId": 2, "championName": "Ahri",
+        "champLevel": 10, "teamId": 100, "teamPosition": "MIDDLE", "lane": "MIDDLE", "role": "SOLO",
+        "kills": 2, "deaths": 1, "assists": 1, "win": true,
+        "goldEarned": 6000, "goldSpent": 5500, "totalMinionsKilled": 90, "neutralMinionsKilled": 0,
+        "visionScore": 12, "totalDamageDealtToChampions": 8000, "damageDealtToObjectives": 500, "totalDamageTaken": 4000,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 4, "summoner2Id": 14,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      },
+      {
+        "puuid": "puuid-d6", "participantId": 6, "summonerId": "s6", "summonerName": "",
+        "riotIdGameName": "EnemyJungler", "riotIdTagline": "NA1", "championId": 6, "championName": "Lee Sin",
+        "champLevel": 11, "teamId": 200, "teamPosition": "JUNGLE", "lane": "JUNGLE", "role": "NONE",
+        "kills": 1, "deaths": 2, "assists": 0, "win": false,
+        "goldEarned": 7000, "goldSpent": 6000, "totalMinionsKilled": 10, "neutralMinionsKilled": 80,
+        "visionScore": 14, "totalDamageDealtToChampions": 5000, "damageDealtToObjectives": 1000, "totalDamageTaken": 6000,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 11, "summoner2Id": 4,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      },
+      {
+        "puuid": "puuid-d7", "participantId": 7, "summonerId": "s7", "summonerName": "",
+        "riotIdGameName": "EnemyMid", "riotIdTagline": "NA1", "championId": 7, "championName": "Zed",
+        "champLevel": 10, "teamId": 200, "teamPosition": "MIDDLE", "lane": "MIDDLE", "role": "SOLO",
+        "kills": 1, "deaths": 2, "assists": 0, "win": false,
+        "goldEarned": 5500, "goldSpent": 5000, "totalMinionsKilled": 85, "neutralMinionsKilled": 0,
+        "visionScore": 10, "totalDamageDealtToChampions": 6000, "damageDealtToObjectives": 0, "totalDamageTaken": 4500,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 4, "summoner2Id": 14,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      }
+    ],
+    "teams": [
+      { "teamId": 100, "win": true, "bans": [], "objectives": { "baron": {"first":false,"kills":0}, "champion": {"first":false,"kills":0}, "dragon": {"first":true,"kills":1}, "horde": {"first":false,"kills":0}, "inhibitor": {"first":false,"kills":0}, "riftHerald": {"first":false,"kills":0}, "tower": {"first":false,"kills":0} } },
+      { "teamId": 200, "win": false, "bans": [], "objectives": { "baron": {"first":false,"kills":0}, "champion": {"first":false,"kills":0}, "dragon": {"first":false,"kills":0}, "horde": {"first":false,"kills":0}, "inhibitor": {"first":false,"kills":0}, "riftHerald": {"first":false,"kills":0}, "tower": {"first":false,"kills":0} } }
+    ]
+  }
+}

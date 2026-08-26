@@ -1,0 +1,80 @@
+{
+  "metadata": { "dataVersion": "2", "matchId": "NA1_7700000003", "participants": ["puuid-9b1", "puuid-9b2", "puuid-9b6", "puuid-9b7", "puuid-9b8"] },
+  "info": {
+    "endOfGameResult": "GameComplete",
+    "gameCreation": 1732300800000,
+    "gameDuration": 1900,
+    "gameEndTimestamp": 1732302700000,
+    "gameId": 7700000003,
+    "gameMode": "CLASSIC",
+    "gameName": "teambuilder-match-7700000003",
+    "gameStartTimestamp": 1732300800000,
+    "gameType": "MATCHED_GAME",
+    "gameVersion": "14.23.601.1234",
+    "mapId": 11,
+    "platformId": "NA1",
+    "queueId": 420,
+    "tournamentCode": "",
+    "participants": [
+      {
+        "puuid": "puuid-9b1", "participantId": 1, "summonerId": "s1", "summonerName": "",
+        "riotIdGameName": "Observer", "riotIdTagline": "NA1", "championId": 1, "championName": "Viego",
+        "champLevel": 14, "teamId": 100, "teamPosition": "JUNGLE", "lane": "JUNGLE", "role": "NONE",
+        "kills": 4, "deaths": 1, "assists": 3, "win": true,
+        "goldEarned": 11000, "goldSpent": 10000, "totalMinionsKilled": 25, "neutralMinionsKilled": 120,
+        "visionScore": 25, "totalDamageDealtToChampions": 14000, "damageDealtToObjectives": 5000, "totalDamageTaken": 8000,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 11, "summoner2Id": 4,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      },
+      {
+        "puuid": "puuid-9b2", "participantId": 2, "summonerId": "s2", "summonerName": "",
+        "riotIdGameName": "Ally", "riotIdTagline": "NA1", "championId": 2, "championName": "Ahri",
+        "champLevel": 12, "teamId": 100, "teamPosition": "MIDDLE", "lane": "MIDDLE", "role": "SOLO",
+        "kills": 3, "deaths": 2, "assists": 2, "win": true,
+        "goldEarned": 9000, "goldSpent": 8500, "totalMinionsKilled": 130, "neutralMinionsKilled": 0,
+        "visionScore": 15, "totalDamageDealtToChampions": 12000, "damageDealtToObjectives": 1000, "totalDamageTaken": 6000,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 4, "summoner2Id": 14,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      },
+      {
+        "puuid": "puuid-9b6", "participantId": 6, "summonerId": "s6", "summonerName": "",
+        "riotIdGameName": "EnemyJungler", "riotIdTagline": "NA1", "championId": 6, "championName": "Lee Sin",
+        "champLevel": 13, "teamId": 200, "teamPosition": "JUNGLE", "lane": "JUNGLE", "role": "NONE",
+        "kills": 2, "deaths": 3, "assists": 1, "win": false,
+        "goldEarned": 8500, "goldSpent": 8000, "totalMinionsKilled": 10, "neutralMinionsKilled": 100,
+        "visionScore": 18, "totalDamageDealtToChampions": 9000, "damageDealtToObjectives": 1500, "totalDamageTaken": 9000,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 11, "summoner2Id": 4,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      },
+      {
+        "puuid": "puuid-9b7", "participantId": 7, "summonerId": "s7", "summonerName": "",
+        "riotIdGameName": "EnemyMid", "riotIdTagline": "NA1", "championId": 7, "championName": "Zed",
+        "champLevel": 12, "teamId": 200, "teamPosition": "MIDDLE", "lane": "MIDDLE", "role": "SOLO",
+        "kills": 1, "deaths": 3, "assists": 1, "win": false,
+        "goldEarned": 8000, "goldSpent": 7500, "totalMinionsKilled": 125, "neutralMinionsKilled": 0,
+        "visionScore": 12, "totalDamageDealtToChampions": 8000, "damageDealtToObjectives": 0, "totalDamageTaken": 7000,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 4, "summoner2Id": 14,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      },
+      {
+        "puuid": "puuid-9b8", "participantId": 8, "summonerId": "s8", "summonerName": "",
+        "riotIdGameName": "EnemyBot", "riotIdTagline": "NA1", "championId": 8, "championName": "Jinx",
+        "champLevel": 12, "teamId": 200, "teamPosition": "BOTTOM", "lane": "BOTTOM", "role": "CARRY",
+        "kills": 1, "deaths": 2, "assists": 1, "win": false,
+        "goldEarned": 8200, "goldSpent": 8000, "totalMinionsKilled": 135, "neutralMinionsKilled": 0,
+        "visionScore": 8, "totalDamageDealtToChampions": 9500, "damageDealtToObjectives": 500, "totalDamageTaken": 6500,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 4, "summoner2Id": 7,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      }
+    ],
+    "teams": [
+      { "teamId": 100, "win": true, "bans": [], "objectives": { "baron": {"first":false,"kills":0}, "champion": {"first":false,"kills":0}, "dragon": {"first":true,"kills":1}, "horde": {"first":false,"kills":0}, "inhibitor": {"first":false,"kills":0}, "riftHerald": {"first":false,"kills":0}, "tower": {"first":true,"kills":1} } },
+      { "teamId": 200, "win": false, "bans": [], "objectives": { "baron": {"first":false,"kills":0}, "champion": {"first":false,"kills":0}, "dragon": {"first":false,"kills":0}, "horde": {"first":false,"kills":0}, "inhibitor": {"first":false,"kills":0}, "riftHerald": {"first":false,"kills":0}, "tower": {"first":false,"kills":0} } }
+    ]
+  }
+}

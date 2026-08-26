@@ -1,0 +1,10 @@
+[
+  { "type": "Countergank", "timestampMs": 310000, "actionDescription": "Counterganked to punish enemy jungler's engagement on Zed", "relatedEnemyParticipantId": 7, "observableScore": 0.50, "trueStateScore": 0.35, "confidence": 0.55, "quality": "Neutral", "alternativeCount": 3 },
+  { "type": "Counterjungle", "timestampMs": 400000, "actionDescription": "Counterjungled enemy jungle camps", "relatedEnemyParticipantId": null, "observableScore": 0.35, "trueStateScore": 0.35, "confidence": 0.55, "quality": "Questionable", "alternativeCount": 3 },
+  { "type": "RotationPathing", "timestampMs": 650000, "actionDescription": "Rotated to a distant area of the map", "relatedEnemyParticipantId": null, "observableScore": 0.50, "trueStateScore": 0.65, "confidence": 0.55, "quality": "Neutral", "alternativeCount": 2 },
+  { "type": "Dive", "timestampMs": 655000, "actionDescription": "Dove under tower onto Jinx", "relatedEnemyParticipantId": 8, "observableScore": 0.50, "trueStateScore": 0.80, "confidence": 0.55, "quality": "Neutral", "alternativeCount": 3 },
+  { "type": "Chase", "timestampMs": 780000, "actionDescription": "Chased Zed after the kill on Jinx", "relatedEnemyParticipantId": 7, "observableScore": 0.35, "trueStateScore": 0.65, "confidence": 0.55, "quality": "Questionable", "alternativeCount": 3 },
+  { "type": "RotationPathing", "timestampMs": 960000, "actionDescription": "Rotated to a distant area of the map", "relatedEnemyParticipantId": null, "observableScore": 0.50, "trueStateScore": 0.65, "confidence": 0.55, "quality": "Neutral", "alternativeCount": 2 },
+  { "type": "TempoDecision", "timestampMs": 1020000, "actionDescription": "Chose how to use tempo after DRAGON was secured elsewhere", "relatedEnemyParticipantId": null, "observableScore": 0.50, "trueStateScore": 0.65, "confidence": 0.55, "quality": "Neutral", "alternativeCount": 4 },
+  { "type": "ConversionOfAdvantage", "timestampMs": 1040000, "actionDescription": "Converted Objective advantage into Kill (Lee Sin)", "relatedEnemyParticipantId": null, "observableScore": 0.50, "trueStateScore": 0.65, "confidence": 0.55, "quality": "Neutral", "alternativeCount": 4 }
+]

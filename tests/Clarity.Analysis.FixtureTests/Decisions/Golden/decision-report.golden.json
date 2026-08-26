@@ -1,0 +1,7 @@
+[
+  { "type": "Invade", "timestampMs": 120000, "actionDescription": "Invaded enemy jungle territory", "observableScore": 0.35, "trueStateScore": 0.35, "confidence": 0.55, "quality": "Questionable", "alternativeCount": 3 },
+  { "type": "Gank", "timestampMs": 600000, "actionDescription": "Ganked Zed (MIDDLE)", "observableScore": 0.65, "trueStateScore": 0.80, "confidence": 0.55, "quality": "Good", "alternativeCount": 3 },
+  { "type": "ObjectiveContest", "timestampMs": 660000, "actionDescription": "Contested DRAGON", "observableScore": 0.50, "trueStateScore": 0.35, "confidence": 0.55, "quality": "Neutral", "alternativeCount": 3 },
+  { "type": "Reset", "timestampMs": 725000, "actionDescription": "Reset after jungle clear", "observableScore": 0.60, "trueStateScore": 0.45, "confidence": 0.50, "quality": "Neutral", "alternativeCount": 3 },
+  { "type": "Recall", "timestampMs": 785000, "actionDescription": "Recalled to base", "observableScore": 0.60, "trueStateScore": 0.45, "confidence": 0.50, "quality": "Neutral", "alternativeCount": 3 }
+]
