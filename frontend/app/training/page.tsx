@@ -17,9 +17,13 @@ export default function TrainingPage() {
   }
 
   const activeGoal = training.data[0] ?? null;
-  const activeRuleIds = new Set(training.data.map((g) => g.description));
+  const activeGoalTaxonomyCodes = new Set(
+    training.data
+      .map((g) => g.currentPatternSnapshot?.taxonomyCode)
+      .filter((code): code is string => code !== undefined),
+  );
   const proposable = (patterns.data.patterns ?? []).filter(
-    (p) => p.preventionRule?.isActive === false && !activeRuleIds.has(p.preventionRule.description),
+    (p) => p.preventionRule?.isActive === false && !activeGoalTaxonomyCodes.has(p.taxonomyCode),
   );
 
   async function accept(preventionRuleId: string) {
