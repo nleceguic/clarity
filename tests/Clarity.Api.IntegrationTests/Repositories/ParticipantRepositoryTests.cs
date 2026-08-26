@@ -81,6 +81,7 @@ public sealed class ParticipantRepositoryTests(PostgresFixture fixture)
             Region = "NA1",
             IsVerified = true,
             LinkedAtUtc = DateTimeOffset.UtcNow,
+            SummonerLevel = 100,
         };
         var match = new Match
         {

@@ -24,7 +24,7 @@ public sealed class MatchRepositoryTests(PostgresFixture fixture)
             DurationSeconds = 1800,
         };
 
-        await repository.AddAsync(match);
+        await repository.AddAsync(match, "{}", "{}");
 
         var retrieved = await repository.GetByIdAsync(match.Id);
 
@@ -52,7 +52,7 @@ public sealed class MatchRepositoryTests(PostgresFixture fixture)
             DurationSeconds = 1500,
         };
 
-        await repository.AddAsync(match);
+        await repository.AddAsync(match, "{}", "{}");
 
         var retrieved = await repository.GetByRiotMatchIdAsync(riotMatchId);
 

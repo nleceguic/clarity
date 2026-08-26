@@ -1,0 +1,14 @@
+﻿namespace Clarity.Ingestion.MatchIngestion;
+
+public interface IMatchIngestionJob
+{
+    /// <summary>
+    /// Fetches up to <paramref name="count"/> of the account's most recent match IDs, diffs
+    /// against already-persisted riot_match_ids (never re-ingests), and for each new ranked
+    /// match, fetches + persists its match and timeline JSON in one insert. Safe to re-run —
+    /// idempotent — and safe to cancel mid-batch — every already-returned match is fully
+    /// committed, nothing partial is ever left behind.
+    /// </summary>
+    Task<MatchIngestionResult> IngestRecentMatchesAsync(
+        Guid accountId, int count = 20, CancellationToken cancellationToken = default);
+}

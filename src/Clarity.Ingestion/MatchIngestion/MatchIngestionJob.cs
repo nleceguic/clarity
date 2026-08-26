@@ -1,0 +1,129 @@
+﻿using System.Text.Json;
+using Clarity.Domain.Entities;
+using Clarity.Ingestion.RateLimiting;
+using Clarity.Ingestion.RiotApi;
+using Clarity.Ingestion.RiotApi.Json;
+using Clarity.Ingestion.RiotApi.Models;
+using Clarity.Persistence.Repositories;
+using Microsoft.Extensions.Logging;
+
+namespace Clarity.Ingestion.MatchIngestion;
+
+public sealed class MatchIngestionJob(
+    IRiotApiClient riotApiClient,
+    IAccountRepository accountRepository,
+    IMatchRepository matchRepository,
+    ITokenBucketLimiter rateLimiter,
+    MatchIngestionOptions options,
+    ILogger<MatchIngestionJob> logger) : IMatchIngestionJob
+{
+    public async Task<MatchIngestionResult> IngestRecentMatchesAsync(
+        Guid accountId, int count = 20, CancellationToken cancellationToken = default)
+    {
+        var account = await accountRepository.GetByIdAsync(accountId, cancellationToken)
+            ?? throw new MatchIngestionException($"No account found with id '{accountId}'.");
+
+        var matchIdsResult = await CallWithRateLimitRetryAsync(
+            ct => riotApiClient.GetMatchIdsByPuuidAsync(account.Puuid, count, 0, ct), cancellationToken);
+        var candidateMatchIds = matchIdsResult switch
+        {
+            RiotApiResult<IReadOnlyList<string>>.Success success => success.Value,
+            RiotApiResult<IReadOnlyList<string>>.NotFound => [],
+            RiotApiResult<IReadOnlyList<string>>.ParseError parseError =>
+                throw new MatchIngestionException(parseError.Message),
+            _ => throw new MatchIngestionException("Unhandled match-ID-list result."),
+        };
+
+        var existingIds = await matchRepository.GetExistingRiotMatchIdsAsync(candidateMatchIds, cancellationToken);
+        var newMatchIds = candidateMatchIds.Where(id => !existingIds.Contains(id)).ToList();
+
+        var ingested = 0;
+        var skippedNonRanked = 0;
+        var skippedNotFound = 0;
+
+        foreach (var matchId in newMatchIds)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var matchResult = await CallWithRateLimitRetryAsync(
+                ct => riotApiClient.GetMatchByIdAsync(matchId, ct), cancellationToken);
+            if (matchResult is RiotApiResult<MatchDto>.NotFound)
+            {
+                logger.LogWarning("Match {MatchId} 404'd on fetch (likely a remade/cancelled game) — skipping.", matchId);
+                skippedNotFound++;
+                continue;
+            }
+
+            if (matchResult is RiotApiResult<MatchDto>.ParseError matchParseError)
+            {
+                logger.LogWarning("Match {MatchId} failed to parse: {Message} — skipping.", matchId, matchParseError.Message);
+                continue;
+            }
+
+            var matchDto = ((RiotApiResult<MatchDto>.Success)matchResult).Value;
+
+            if (!options.RankedQueueIds.Contains(matchDto.Info.QueueId))
+            {
+                skippedNonRanked++;
+                continue;
+            }
+
+            var timelineResult = await CallWithRateLimitRetryAsync(
+                ct => riotApiClient.GetMatchTimelineByIdAsync(matchId, ct), cancellationToken);
+            if (timelineResult is RiotApiResult<MatchTimelineDto>.NotFound)
+            {
+                logger.LogWarning("Match {MatchId} has no timeline available — skipping.", matchId);
+                skippedNotFound++;
+                continue;
+            }
+
+            if (timelineResult is RiotApiResult<MatchTimelineDto>.ParseError timelineParseError)
+            {
+                logger.LogWarning("Timeline for {MatchId} failed to parse: {Message} — skipping.", matchId, timelineParseError.Message);
+                continue;
+            }
+
+            var timelineDto = ((RiotApiResult<MatchTimelineDto>.Success)timelineResult).Value;
+
+            var match = new Match
+            {
+                Id = Guid.CreateVersion7(),
+                RiotMatchId = matchId,
+                GameVersion = matchDto.Info.GameVersion,
+                QueueId = matchDto.Info.QueueId,
+                GameStartUtc = DateTimeOffset.FromUnixTimeMilliseconds(matchDto.Info.GameStartTimestamp),
+                DurationSeconds = ResolveDurationSeconds(matchDto.Info),
+            };
+
+            var rawMatchJson = JsonSerializer.Serialize(matchDto, RiotApiJsonOptions.Default);
+            var rawTimelineJson = JsonSerializer.Serialize(timelineDto, RiotApiJsonOptions.Default);
+
+            await matchRepository.AddAsync(match, rawMatchJson, rawTimelineJson, cancellationToken);
+            ingested++;
+        }
+
+        return new MatchIngestionResult(candidateMatchIds.Count, ingested, existingIds.Count, skippedNonRanked, skippedNotFound);
+    }
+
+    /// <summary>Post-11.20 patches report GameDuration in seconds when GameEndTimestamp is present; earlier patches report milliseconds (Phase 4's MatchInfoDto doc comment).</summary>
+    private static int ResolveDurationSeconds(MatchInfoDto info) =>
+        info.GameEndTimestamp.HasValue ? (int)info.GameDuration : (int)(info.GameDuration / 1000);
+
+    private async Task<RiotApiResult<T>> CallWithRateLimitRetryAsync<T>(
+        Func<CancellationToken, Task<RiotApiResult<T>>> call, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            await rateLimiter.WaitForSlotAsync(cancellationToken);
+            var result = await call(cancellationToken);
+            if (result is RiotApiResult<T>.RateLimited rateLimited)
+            {
+                logger.LogInformation("Rate limited by Riot; backing off {RetryAfter} before retrying.", rateLimited.RetryAfter);
+                rateLimiter.ReportRateLimited(rateLimited.RetryAfter);
+                continue;
+            }
+
+            return result;
+        }
+    }
+}
