@@ -22,4 +22,10 @@
     <ProjectReference Include="..\..\src\Clarity.Analysis\Clarity.Analysis.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="GameState\Fixtures\**\*.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
 </Project>
