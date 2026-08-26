@@ -8,19 +8,16 @@ test("dashboard → match report → timeline click → champion recommendations
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   // Only one match is seeded — real insufficient-data state, not a mock.
   //
-  // Adjusted from the brief: `InsufficientDataNotice` ("Not enough matches analyzed yet"),
-  // gated on `!patterns.data.isAvailable`, can never render for this (or any) seeded player who
-  // has a PlayerProfile row. PlayerController.GetPatterns's `isAvailable` only reflects "does a
-  // PlayerProfile exist" (IPatternRepository.GetPlayerProfileIdAsync) — the real 10-match minimum
-  // is enforced only on the write path (PatternEngine, via PlayerAnalysisRunner/the Worker), never
-  // re-checked on read. Confirmed directly: GET /api/v1/player/patterns against this seed returns
-  // isAvailable: true. This is a genuine, pre-existing defect (dashboard/page.tsx and/or
-  // PlayerController's contract), out of this task's scope to fix — see task-8-report.md. The
-  // "Top strength" stat IS gated by a real, live minimum-sample check
-  // (PatternEngine.ComputeStrengthPatterns, via GET /api/v1/player/strengths, confirmed returning
-  // isAvailable: false for this seed), so it's asserted here instead as the real, reachable
-  // instance of the required edge case.
-  await expect(page.getByText("not enough data yet")).toBeVisible();
+  // `InsufficientDataNotice` gated on `!patterns.data.isAvailable` (PlayerController.GetPatterns's
+  // `isAvailable` only reflects "does a PlayerProfile exist", not the real 10-match minimum) can
+  // never render for this (or any) seeded player who has a PlayerProfile row. The real, reachable
+  // instance of the spec-required "not enough matches analyzed" edge case is gated on
+  // `!strengths.data.isAvailable` (PatternEngine.ComputeStrengthPatterns, via
+  // GET /api/v1/player/strengths, confirmed returning isAvailable: false for this seed) — asserted
+  // here on its precise rendered copy, including the real gamesSampled/minimumRequired numbers.
+  await expect(
+    page.getByText("Not enough matches analyzed yet for strength patterns — 1 of 10 matches analyzed."),
+  ).toBeVisible();
 
   await page.goto(`/matches/${SEEDED_MATCH_ID}`);
   await expect(page.getByRole("heading", { name: /Defeat/ })).toBeVisible();

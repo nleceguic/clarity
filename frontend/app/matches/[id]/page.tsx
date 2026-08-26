@@ -8,6 +8,12 @@ import { MatchTimeline } from "@/components/matches/MatchTimeline";
 import { ReplayButton } from "@/components/matches/ReplayButton";
 import { formatDate } from "@/lib/format";
 
+const SEVERITY_CLASSES: Record<string, string> = {
+  High: "text-severity-high",
+  Medium: "text-severity-medium",
+  Low: "text-severity-low",
+};
+
 export default function MatchReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const match = useSWR(["match", id], () => api.getMatch(id));
@@ -16,7 +22,7 @@ export default function MatchReportPage({ params }: { params: Promise<{ id: stri
   const timeline = useSWR(["timeline", id], () => api.getTimeline(id));
   const [highlightedDecisionId, setHighlightedDecisionId] = useState<string | null>(null);
 
-  if (match.error) {
+  if (match.error || decisions.error || insights.error || timeline.error) {
     return <p className="text-severity-high">Match not found, or you weren&apos;t a participant in it.</p>;
   }
 
@@ -79,7 +85,7 @@ export default function MatchReportPage({ params }: { params: Promise<{ id: stri
               <span className="text-sm text-primary-blue/70">{decision.qualityLevel}</span>
             </div>
             {decision.errors.map((error, index) => (
-              <p key={index} className="mt-1 text-sm text-severity-high">
+              <p key={index} className={`mt-1 text-sm ${SEVERITY_CLASSES[error.severity] ?? "text-severity-high"}`}>
                 {error.taxonomyCode}
                 {error.probableCause ? ` — ${error.probableCause}` : ""}
               </p>

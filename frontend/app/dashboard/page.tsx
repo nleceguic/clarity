@@ -1,22 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import useSWR from "swr";
 import { api } from "@/lib/api-client";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { InsufficientDataNotice } from "@/components/dashboard/InsufficientDataNotice";
-import { formatPercent } from "@/lib/format";
+import { formatDate, formatPercent } from "@/lib/format";
 
 export default function DashboardPage() {
   const profile = useSWR("player-profile", api.getPlayerProfile);
   const patterns = useSWR("patterns", api.getPatterns);
   const strengths = useSWR("strengths", api.getStrengths);
   const training = useSWR("training-current", api.getTrainingCurrent);
+  const matches = useSWR("matches", api.getMatches);
 
-  if (profile.error || patterns.error || strengths.error || training.error) {
+  if (profile.error || patterns.error || strengths.error || training.error || matches.error) {
     return <p className="text-severity-high">Could not load your dashboard right now. Please try again shortly.</p>;
   }
 
-  if (!profile.data || !patterns.data || !strengths.data || !training.data) {
+  if (!profile.data || !patterns.data || !strengths.data || !training.data || !matches.data) {
     return <p className="text-primary-blue/60">Loading dashboard…</p>;
   }
 
@@ -65,6 +67,13 @@ export default function DashboardPage() {
           minimumRequired={patterns.data.minimumRequired ?? 10}
         />
       )}
+      {!strengths.data.isAvailable && (
+        <InsufficientDataNotice
+          what="strength patterns"
+          gamesSampled={strengths.data.gamesSampled ?? 0}
+          minimumRequired={strengths.data.minimumRequired ?? 10}
+        />
+      )}
       {hasNoPatterns && (
         <p className="text-sm text-primary-blue/60">
           No recurring patterns identified yet — check back after more matches are analyzed.
@@ -79,6 +88,26 @@ export default function DashboardPage() {
           </p>
         </div>
       )}
+
+      <section className="space-y-2">
+        <h2 className="text-sm font-medium text-primary-blue">Recent matches</h2>
+        {matches.data.length === 0 ? (
+          <p className="text-sm text-primary-blue/60">No matches analyzed yet.</p>
+        ) : (
+          <div className="space-y-2">
+            {matches.data.map((m) => (
+              <Link
+                key={m.matchId}
+                href={`/matches/${m.matchId}`}
+                className="flex items-center justify-between rounded-lg border border-primary-blue/10 bg-surface p-4 hover:bg-surface-muted"
+              >
+                <span className="font-medium text-navy">{m.win ? "Victory" : "Defeat"} — Champion {m.championId}</span>
+                <span className="text-sm text-primary-blue/70">{formatDate(m.gameStartUtc)}</span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
