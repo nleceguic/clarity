@@ -1,0 +1,26 @@
+[
+  {
+    "timestamp": 1218000,
+    "subject": "ENEMY_JUNGLER_POSITION",
+    "observation": { "state": "lastKnown", "source": "vision", "confidence": { "value": 1.0 } },
+    "details": { "region": "TOP_LANE", "lastSeenTimestamp": 1200000, "secondsAgo": 18 }
+  },
+  {
+    "timestamp": 1218000,
+    "subject": "ENEMY_JUNGLER_FLASH",
+    "observation": { "state": "unknown", "source": "vision", "confidence": { "value": 1.0 } },
+    "details": { "spell": "Flash", "secondsUntilReady": null }
+  },
+  {
+    "timestamp": 1218000,
+    "subject": "ENEMY_JUNGLER_SMITE",
+    "observation": { "state": "unknown", "source": "vision", "confidence": { "value": 1.0 } },
+    "details": { "spell": "Smite", "secondsUntilReady": null }
+  },
+  {
+    "timestamp": 1218000,
+    "subject": "ENEMY_WARD_NEARBY",
+    "observation": { "state": "unknown", "source": "vision", "confidence": { "value": 1.0 } },
+    "details": { "nearbyWardCount": 1 }
+  }
+]

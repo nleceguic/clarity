@@ -1,0 +1,47 @@
+{
+  "metadata": { "dataVersion": "2", "matchId": "NA1_7700000001", "participants": ["puuid-w1", "puuid-w2"] },
+  "info": {
+    "endOfGameResult": "GameComplete",
+    "gameCreation": 1732300800000,
+    "gameDuration": 1800,
+    "gameEndTimestamp": 1732302600000,
+    "gameId": 7700000001,
+    "gameMode": "CLASSIC",
+    "gameName": "teambuilder-match-7700000001",
+    "gameStartTimestamp": 1732300800000,
+    "gameType": "MATCHED_GAME",
+    "gameVersion": "14.23.601.1234",
+    "mapId": 11,
+    "platformId": "NA1",
+    "queueId": 420,
+    "tournamentCode": "",
+    "participants": [
+      {
+        "puuid": "puuid-w1", "participantId": 1, "summonerId": "s1", "summonerName": "",
+        "riotIdGameName": "Observer", "riotIdTagline": "NA1", "championId": 1, "championName": "Annie",
+        "champLevel": 10, "teamId": 100, "teamPosition": "TOP", "lane": "TOP", "role": "SOLO",
+        "kills": 1, "deaths": 1, "assists": 1, "win": false,
+        "goldEarned": 5000, "goldSpent": 4000, "totalMinionsKilled": 80, "neutralMinionsKilled": 0,
+        "visionScore": 10, "totalDamageDealtToChampions": 3000, "damageDealtToObjectives": 0, "totalDamageTaken": 3000,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 4, "summoner2Id": 12,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      },
+      {
+        "puuid": "puuid-w2", "participantId": 2, "summonerId": "s2", "summonerName": "",
+        "riotIdGameName": "EnemyJungler", "riotIdTagline": "NA1", "championId": 2, "championName": "Olaf",
+        "champLevel": 10, "teamId": 200, "teamPosition": "JUNGLE", "lane": "JUNGLE", "role": "NONE",
+        "kills": 2, "deaths": 0, "assists": 0, "win": true,
+        "goldEarned": 6000, "goldSpent": 5000, "totalMinionsKilled": 10, "neutralMinionsKilled": 90,
+        "visionScore": 15, "totalDamageDealtToChampions": 4000, "damageDealtToObjectives": 2000, "totalDamageTaken": 2000,
+        "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0,
+        "summoner1Id": 4, "summoner2Id": 11,
+        "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] }
+      }
+    ],
+    "teams": [
+      { "teamId": 100, "win": false, "bans": [], "objectives": { "baron": {"first":false,"kills":0}, "champion": {"first":false,"kills":0}, "dragon": {"first":false,"kills":0}, "horde": {"first":false,"kills":0}, "inhibitor": {"first":false,"kills":0}, "riftHerald": {"first":false,"kills":0}, "tower": {"first":false,"kills":0} } },
+      { "teamId": 200, "win": true, "bans": [], "objectives": { "baron": {"first":false,"kills":0}, "champion": {"first":false,"kills":0}, "dragon": {"first":false,"kills":0}, "horde": {"first":false,"kills":0}, "inhibitor": {"first":false,"kills":0}, "riftHerald": {"first":false,"kills":0}, "tower": {"first":false,"kills":0} } }
+    ]
+  }
+}

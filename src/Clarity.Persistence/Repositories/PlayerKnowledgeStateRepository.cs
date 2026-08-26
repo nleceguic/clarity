@@ -7,6 +7,7 @@ public interface IPlayerKnowledgeStateRepository
 {
     Task<List<PlayerKnowledgeState>> GetByParticipantAsync(Guid participantId, CancellationToken cancellationToken = default);
     Task AddAsync(PlayerKnowledgeState state, CancellationToken cancellationToken = default);
+    Task AddRangeAsync(IReadOnlyCollection<PlayerKnowledgeState> states, CancellationToken cancellationToken = default);
 }
 
 public sealed class PlayerKnowledgeStateRepository(ClarityDbContext dbContext) : IPlayerKnowledgeStateRepository
@@ -20,6 +21,17 @@ public sealed class PlayerKnowledgeStateRepository(ClarityDbContext dbContext) :
     public async Task AddAsync(PlayerKnowledgeState state, CancellationToken cancellationToken = default)
     {
         await dbContext.PlayerKnowledgeStates.AddAsync(state, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task AddRangeAsync(IReadOnlyCollection<PlayerKnowledgeState> states, CancellationToken cancellationToken = default)
+    {
+        if (states.Count == 0)
+        {
+            return;
+        }
+
+        await dbContext.PlayerKnowledgeStates.AddRangeAsync(states, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 }

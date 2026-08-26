@@ -1,0 +1,51 @@
+{
+  "metadata": { "dataVersion": "2", "matchId": "NA1_7700000001", "participants": ["puuid-w1", "puuid-w2"] },
+  "info": {
+    "frameInterval": 60000,
+    "gameId": 7700000001,
+    "frames": [
+      {
+        "timestamp": 1200000,
+        "participantFrames": {
+          "1": {
+            "participantId": 1, "position": { "x": 3000, "y": 13000 },
+            "currentGold": 2000, "goldPerSecond": 10, "totalGold": 5000, "level": 10, "xp": 8000,
+            "minionsKilled": 80, "jungleMinionsKilled": 0, "timeEnemySpentControlled": 0,
+            "damageStats": { "totalDamageDone": 3000, "totalDamageDoneToChampions": 3000, "totalDamageTaken": 3000 },
+            "championStats": { "health": 1800, "healthMax": 1800, "armor": 80, "magicResist": 50, "attackDamage": 120, "abilityPower": 20, "movementSpeed": 340 }
+          },
+          "2": {
+            "participantId": 2, "position": { "x": 3200, "y": 12800 },
+            "currentGold": 2200, "goldPerSecond": 12, "totalGold": 6000, "level": 10, "xp": 8200,
+            "minionsKilled": 10, "jungleMinionsKilled": 90, "timeEnemySpentControlled": 0,
+            "damageStats": { "totalDamageDone": 4000, "totalDamageDoneToChampions": 4000, "totalDamageTaken": 2000 },
+            "championStats": { "health": 2000, "healthMax": 2000, "armor": 90, "magicResist": 50, "attackDamage": 130, "abilityPower": 0, "movementSpeed": 350 }
+          }
+        },
+        "events": [
+          { "type": "WARD_PLACED", "timestamp": 1210000, "wardType": "YELLOW_TRINKET", "creatorId": 2 }
+        ]
+      },
+      {
+        "timestamp": 1260000,
+        "participantFrames": {
+          "1": {
+            "participantId": 1, "position": { "x": 3100, "y": 13100 },
+            "currentGold": 2100, "goldPerSecond": 10, "totalGold": 5200, "level": 10, "xp": 8100,
+            "minionsKilled": 82, "jungleMinionsKilled": 0, "timeEnemySpentControlled": 0,
+            "damageStats": { "totalDamageDone": 3100, "totalDamageDoneToChampions": 3100, "totalDamageTaken": 3100 },
+            "championStats": { "health": 1850, "healthMax": 1850, "armor": 82, "magicResist": 52, "attackDamage": 122, "abilityPower": 20, "movementSpeed": 340 }
+          },
+          "2": {
+            "participantId": 2, "position": { "x": 7000, "y": 8000 },
+            "currentGold": 2500, "goldPerSecond": 12, "totalGold": 6500, "level": 11, "xp": 9000,
+            "minionsKilled": 10, "jungleMinionsKilled": 95, "timeEnemySpentControlled": 0,
+            "damageStats": { "totalDamageDone": 4500, "totalDamageDoneToChampions": 4200, "totalDamageTaken": 2200 },
+            "championStats": { "health": 2100, "healthMax": 2100, "armor": 92, "magicResist": 52, "attackDamage": 135, "abilityPower": 0, "movementSpeed": 350 }
+          }
+        },
+        "events": []
+      }
+    ]
+  }
+}
