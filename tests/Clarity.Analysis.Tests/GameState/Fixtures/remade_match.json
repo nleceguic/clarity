@@ -1,0 +1,27 @@
+{
+  "metadata": { "dataVersion": "2", "matchId": "NA1_5500000001", "participants": ["puuid-r1", "puuid-r2"] },
+  "info": {
+    "endOfGameResult": "GameComplete",
+    "gameCreation": 1732300800000,
+    "gameDuration": 68,
+    "gameEndTimestamp": 1732300868000,
+    "gameId": 5500000001,
+    "gameMode": "CLASSIC",
+    "gameName": "teambuilder-match-5500000001",
+    "gameStartTimestamp": 1732300800000,
+    "gameType": "MATCHED_GAME",
+    "gameVersion": "14.23.601.1234",
+    "mapId": 11,
+    "platformId": "NA1",
+    "queueId": 420,
+    "tournamentCode": "",
+    "participants": [
+      { "puuid": "puuid-r1", "participantId": 1, "summonerId": "s1", "summonerName": "", "riotIdGameName": "Remade One", "riotIdTagline": "NA1", "championId": 1, "championName": "Annie", "champLevel": 1, "teamId": 100, "teamPosition": "", "lane": "NONE", "role": "NONE", "kills": 0, "deaths": 0, "assists": 0, "win": false, "goldEarned": 500, "goldSpent": 0, "totalMinionsKilled": 0, "neutralMinionsKilled": 0, "visionScore": 0, "totalDamageDealtToChampions": 0, "damageDealtToObjectives": 0, "totalDamageTaken": 0, "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0, "summoner1Id": 4, "summoner2Id": 12, "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] } },
+      { "puuid": "puuid-r2", "participantId": 2, "summonerId": "s2", "summonerName": "", "riotIdGameName": "Remade Two", "riotIdTagline": "NA1", "championId": 2, "championName": "Olaf", "champLevel": 1, "teamId": 200, "teamPosition": "", "lane": "NONE", "role": "NONE", "kills": 0, "deaths": 0, "assists": 0, "win": true, "goldEarned": 500, "goldSpent": 0, "totalMinionsKilled": 0, "neutralMinionsKilled": 0, "visionScore": 0, "totalDamageDealtToChampions": 0, "damageDealtToObjectives": 0, "totalDamageTaken": 0, "item0": 0, "item1": 0, "item2": 0, "item3": 0, "item4": 0, "item5": 0, "item6": 0, "summoner1Id": 4, "summoner2Id": 12, "perks": { "statPerks": { "offense": 5008, "flex": 5008, "defense": 5001 }, "styles": [] } }
+    ],
+    "teams": [
+      { "teamId": 100, "win": false, "bans": [], "objectives": { "baron": {"first":false,"kills":0}, "champion": {"first":false,"kills":0}, "dragon": {"first":false,"kills":0}, "horde": {"first":false,"kills":0}, "inhibitor": {"first":false,"kills":0}, "riftHerald": {"first":false,"kills":0}, "tower": {"first":false,"kills":0} } },
+      { "teamId": 200, "win": true, "bans": [], "objectives": { "baron": {"first":false,"kills":0}, "champion": {"first":false,"kills":0}, "dragon": {"first":false,"kills":0}, "horde": {"first":false,"kills":0}, "inhibitor": {"first":false,"kills":0}, "riftHerald": {"first":false,"kills":0}, "tower": {"first":false,"kills":0} } }
+    ]
+  }
+}
