@@ -20,6 +20,10 @@ public sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
         builder.Property(a => a.Region).IsRequired();
         builder.Property(a => a.IsVerified).IsRequired();
         builder.Property(a => a.LinkedAtUtc).IsRequired();
+        builder.Property(a => a.SummonerLevel).IsRequired();
+        builder.Property(a => a.CurrentRankTier);
+        builder.Property(a => a.CurrentRankDivision);
+        builder.Property(a => a.CurrentRankLeaguePoints);
 
         builder.HasIndex(a => a.Puuid).IsUnique();
     }
