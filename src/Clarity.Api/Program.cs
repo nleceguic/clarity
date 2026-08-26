@@ -1,17 +1,110 @@
-﻿var builder = WebApplication.CreateBuilder(args);
+﻿using Clarity.AiCoach;
+using Clarity.AiCoach.Anthropic;
+using Clarity.Analysis.Patterns;
+using Clarity.Analysis.Prevention;
+using Clarity.Api.Middleware;
+using Clarity.Api.Services;
+using Clarity.Ingestion.AccountLinking;
+using Clarity.Ingestion.MatchIngestion;
+using Clarity.Ingestion.RateLimiting;
+using Clarity.Ingestion.RiotApi;
+using Clarity.Persistence;
+using Clarity.Persistence.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
 builder.Services.AddControllers();
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+
+// Phase 14: Swashbuckle replaces the built-in Microsoft.AspNetCore.OpenApi generator used through
+// Phase 5 — one OpenAPI generator, with the snapshot contract test (Clarity.Api.IntegrationTests)
+// pointed at Swashbuckle's own /swagger/v1/swagger.json output.
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new Microsoft.OpenApi.OpenApiInfo
+    {
+        Title = "Clarity API",
+        Version = "v1",
+        Description = "Project Spec §20 (REQ-API-001) — the Clarity coaching product's REST surface.",
+    });
+});
+
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
+builder.Services.AddDbContext<ClarityDbContext>(options =>
+    ((DbContextOptionsBuilder<ClarityDbContext>)options).UseClarityDefaults(connectionString));
+
+builder.Services.AddRiotApiClient(options =>
+{
+    options.ApiKey = builder.Configuration["RIOT_API_KEY"]
+        ?? throw new InvalidOperationException("RIOT_API_KEY is not configured.");
+    options.PlatformRegion = builder.Configuration["RiotApi:PlatformRegion"] ?? "euw1";
+    options.ContinentalRegion = builder.Configuration["RiotApi:ContinentalRegion"] ?? "europe";
+});
+
+builder.Services.AddTokenBucketLimiter(options =>
+{
+    options.AppShortWindowCapacity = builder.Configuration.GetValue("RateLimiter:AppShortWindowCapacity", options.AppShortWindowCapacity);
+    options.AppShortWindowRefillPerSecond = builder.Configuration.GetValue("RateLimiter:AppShortWindowRefillPerSecond", options.AppShortWindowRefillPerSecond);
+    options.AppLongWindowCapacity = builder.Configuration.GetValue("RateLimiter:AppLongWindowCapacity", options.AppLongWindowCapacity);
+    options.AppLongWindowRefillPerSecond = builder.Configuration.GetValue("RateLimiter:AppLongWindowRefillPerSecond", options.AppLongWindowRefillPerSecond);
+    options.MatchBucketCapacity = builder.Configuration.GetValue("RateLimiter:MatchBucketCapacity", options.MatchBucketCapacity);
+    options.MatchBucketRefillPerSecond = builder.Configuration.GetValue("RateLimiter:MatchBucketRefillPerSecond", options.MatchBucketRefillPerSecond);
+    options.MaxQueueDepth = builder.Configuration.GetValue("RateLimiter:MaxQueueDepth", options.MaxQueueDepth);
+});
+
+builder.Services.AddScoped<IAccountRepository, AccountRepository>();
+builder.Services.AddScoped<IAccountLinkingService, AccountLinkingService>();
+builder.Services.AddMatchIngestion();
+
+builder.Services.AddScoped<IMatchRepository, MatchRepository>();
+builder.Services.AddScoped<IParticipantRepository, ParticipantRepository>();
+builder.Services.AddScoped<IReconstructedTimelineRepository, ReconstructedTimelineRepository>();
+builder.Services.AddScoped<IDecisionPointRepository, DecisionPointRepository>();
+builder.Services.AddScoped<IInsightRepository, InsightRepository>();
+
+builder.Services.AddScoped<IPlayerProfileRepository, PlayerProfileRepository>();
+builder.Services.AddScoped<IPatternRepository, PatternRepository>();
+builder.Services.AddScoped<IRootCauseRepository, RootCauseRepository>();
+builder.Services.AddScoped<IPreventionRuleRepository, PreventionRuleRepository>();
+builder.Services.AddScoped<ITrainingGoalRepository, TrainingGoalRepository>();
+
+builder.Services.AddScoped<IChampionRecommendationRepository, ChampionRecommendationRepository>();
+builder.Services.AddScoped<IChampionProfileRepository, ChampionProfileRepository>();
+
+builder.Services.AddScoped<IPatternEngine, PatternEngine>();
+// The API's own on-demand POST /analysis/run keeps the placeholder provider — Phase 15's real AI
+// fallback (AiCausalHypothesisAdapter) lives in Clarity.Worker, which the API deliberately does not
+// reference (a separate deployable); only the Worker's scheduled batch pipeline gets the real
+// fallback this phase. See IAiCausalHypothesisProvider's doc comment for the seam this satisfies.
+builder.Services.AddScoped<IAiCausalHypothesisProvider, DefaultUnavailableCausalHypothesisProvider>();
+builder.Services.AddScoped<IRootCauseEngine, RootCauseEngine>();
+
+builder.Services.AddSingleton<IAnalysisRunStore, InMemoryAnalysisRunStore>();
+builder.Services.AddScoped<IPlayerAnalysisRunner, PlayerAnalysisRunner>();
+
+builder.Services.AddScoped<IAiCoachInteractionRepository, AiCoachInteractionRepository>();
+builder.Services.AddAnthropicClient(options =>
+{
+    options.ApiKey = builder.Configuration["ANTHROPIC_API_KEY"]
+        ?? throw new InvalidOperationException("ANTHROPIC_API_KEY is not configured.");
+    options.Model = builder.Configuration["Anthropic:Model"] ?? options.Model;
+    options.MaxTokens = builder.Configuration.GetValue("Anthropic:MaxTokens", options.MaxTokens);
+    options.TimeoutSeconds = builder.Configuration.GetValue("Anthropic:TimeoutSeconds", options.TimeoutSeconds);
+});
+builder.Services.AddAiCoach();
 
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+app.UseSwagger();
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.UseSwaggerUI();
 }
 
 app.UseHttpsRedirection();
@@ -25,3 +118,8 @@ app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = Dat
 app.MapControllers();
 
 app.Run();
+
+// Exposed for WebApplicationFactory-based integration tests (the OpenAPI snapshot contract test —
+// see the Phase 5 plan's original "Design decision — integration test shape" note for why every
+// other test in this project instead instantiates controllers directly against a real Postgres).
+public partial class Program;

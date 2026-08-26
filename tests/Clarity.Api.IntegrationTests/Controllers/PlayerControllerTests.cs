@@ -1,0 +1,148 @@
+﻿using Clarity.Analysis.Patterns;
+using Clarity.Api.Controllers;
+using Clarity.Contracts.Player;
+using Clarity.Contracts.Training;
+using Clarity.Domain.Entities;
+using Clarity.Persistence.Repositories;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Xunit;
+
+namespace Clarity.Api.IntegrationTests.Controllers;
+
+[Collection(PostgresCollection.Name)]
+public sealed class PlayerControllerTests(PostgresFixture fixture)
+{
+    private static PlayerController BuildController(Persistence.ClarityDbContext dbContext, Guid callerPlayerId)
+    {
+        var controller = new PlayerController(
+            new PlayerProfileRepository(dbContext),
+            new PatternRepository(dbContext),
+            new RootCauseRepository(dbContext),
+            new PreventionRuleRepository(dbContext),
+            new TrainingGoalRepository(dbContext),
+            new PatternEngine())
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
+        };
+        controller.Request.Headers["X-Player-Id"] = callerPlayerId.ToString();
+        return controller;
+    }
+
+    private static async Task<Player> SeedPlayerAsync(Persistence.ClarityDbContext dbContext)
+    {
+        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Player Controller Test Player", CreatedAtUtc = DateTimeOffset.UtcNow };
+        dbContext.Players.Add(player);
+        await dbContext.SaveChangesAsync();
+        return player;
+    }
+
+    [Fact]
+    public async Task GetProfile_NoProfileExistsYet_ReturnsExplicitUnavailableShape()
+    {
+        await using var seedContext = fixture.CreateDbContext();
+        var player = await SeedPlayerAsync(seedContext);
+
+        await using var dbContext = fixture.CreateDbContext();
+        var controller = BuildController(dbContext, player.Id);
+
+        var result = await controller.GetProfile(CancellationToken.None);
+
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var response = Assert.IsType<PlayerProfileResponse>(okResult.Value);
+        Assert.False(response.IsAvailable);
+        Assert.Null(response.WinRate);
+    }
+
+    [Fact]
+    public async Task GetProfile_ProfileExists_ReturnsItsData()
+    {
+        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Player With Profile", CreatedAtUtc = DateTimeOffset.UtcNow };
+        await using (var seedContext = fixture.CreateDbContext())
+        {
+            seedContext.Players.Add(player);
+            seedContext.PlayerProfiles.Add(new PlayerProfile
+            {
+                Id = Guid.CreateVersion7(),
+                PlayerId = player.Id,
+                WinRate = 0.55m,
+                AverageKda = 3.2m,
+                LastUpdatedAtUtc = DateTimeOffset.UtcNow,
+            });
+            await seedContext.SaveChangesAsync();
+        }
+
+        await using var dbContext = fixture.CreateDbContext();
+        var controller = BuildController(dbContext, player.Id);
+
+        var result = await controller.GetProfile(CancellationToken.None);
+
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var response = Assert.IsType<PlayerProfileResponse>(okResult.Value);
+        Assert.True(response.IsAvailable);
+        Assert.Equal(0.55m, response.WinRate);
+        Assert.Equal(3.2m, response.AverageKda);
+    }
+
+    [Fact]
+    public async Task GetPatterns_NoProfileExistsYet_ReturnsExplicitUnavailableShape()
+    {
+        await using var seedContext = fixture.CreateDbContext();
+        var player = await SeedPlayerAsync(seedContext);
+
+        await using var dbContext = fixture.CreateDbContext();
+        var controller = BuildController(dbContext, player.Id);
+
+        var result = await controller.GetPatterns(CancellationToken.None);
+
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var response = Assert.IsType<PatternsResponse>(okResult.Value);
+        Assert.False(response.IsAvailable);
+    }
+
+    [Fact]
+    public async Task GetStrengths_NoStrengthRecordsYet_ReturnsInsufficientDataShape()
+    {
+        await using var seedContext = fixture.CreateDbContext();
+        var player = await SeedPlayerAsync(seedContext);
+
+        await using var dbContext = fixture.CreateDbContext();
+        var controller = BuildController(dbContext, player.Id);
+
+        var result = await controller.GetStrengths(CancellationToken.None);
+
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var response = Assert.IsType<StrengthsResponse>(okResult.Value);
+        Assert.False(response.IsAvailable);
+        Assert.Equal(0, response.GamesSampled);
+        Assert.Equal(PatternEngine.DefaultMinimumSample, response.MinimumRequired);
+    }
+
+    [Fact]
+    public async Task GetProgress_NoTrainingGoalsYet_ReturnsEmptyList()
+    {
+        await using var seedContext = fixture.CreateDbContext();
+        var player = await SeedPlayerAsync(seedContext);
+
+        await using var dbContext = fixture.CreateDbContext();
+        var controller = BuildController(dbContext, player.Id);
+
+        var result = await controller.GetProgress(CancellationToken.None);
+
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var response = Assert.IsAssignableFrom<IEnumerable<TrainingGoalResponse>>(okResult.Value);
+        Assert.Empty(response);
+    }
+
+    [Fact]
+    public async Task GetProfile_MissingPlayerIdHeader_ReturnsUnauthorized()
+    {
+        await using var dbContext = fixture.CreateDbContext();
+        var controller = BuildController(dbContext, Guid.CreateVersion7());
+        controller.Request.Headers.Remove("X-Player-Id");
+
+        var result = await controller.GetProfile(CancellationToken.None);
+
+        Assert.IsType<UnauthorizedObjectResult>(result);
+    }
+}
