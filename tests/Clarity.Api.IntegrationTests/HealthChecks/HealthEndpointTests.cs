@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using Clarity.Api.IntegrationTests.Auth;
 using Testcontainers.PostgreSql;
 using Testcontainers.Redis;
