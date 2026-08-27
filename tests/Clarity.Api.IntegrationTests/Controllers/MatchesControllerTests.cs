@@ -24,14 +24,14 @@ public sealed class MatchesControllerTests(PostgresFixture fixture)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
-        controller.Request.Headers["X-Player-Id"] = callerPlayerId.ToString();
+        TestAuthentication.SetCallerPlayerId(controller.HttpContext, callerPlayerId);
         return controller;
     }
 
     private static async Task<(Player Player, Account Account, Match Match, Participant Participant)> SeedOwnedMatchAsync(
         Persistence.ClarityDbContext dbContext)
     {
-        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Matches Test Player", CreatedAtUtc = DateTimeOffset.UtcNow };
+        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Matches Test Player", Email = $"matches-test-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow };
         var account = new Account
         {
             Id = Guid.CreateVersion7(),
@@ -190,7 +190,7 @@ public sealed class MatchesControllerTests(PostgresFixture fixture)
     {
         await using var dbContext = fixture.CreateDbContext();
         var controller = BuildController(dbContext, Guid.CreateVersion7());
-        controller.Request.Headers.Remove("X-Player-Id");
+        TestAuthentication.ClearCallerPlayerId(controller.HttpContext);
 
         var result = await controller.GetMatches(CancellationToken.None);
 

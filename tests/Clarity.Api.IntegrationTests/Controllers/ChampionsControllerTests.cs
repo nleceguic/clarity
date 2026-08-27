@@ -21,7 +21,7 @@ public sealed class ChampionsControllerTests(PostgresFixture fixture)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
-        controller.Request.Headers["X-Player-Id"] = callerPlayerId.ToString();
+        TestAuthentication.SetCallerPlayerId(controller.HttpContext, callerPlayerId);
         return controller;
     }
 
@@ -29,7 +29,7 @@ public sealed class ChampionsControllerTests(PostgresFixture fixture)
     public async Task GetRecommendations_NoPlayerProfileYet_ReturnsEmptyList()
     {
         await using var seedContext = fixture.CreateDbContext();
-        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Champions Test Player", CreatedAtUtc = DateTimeOffset.UtcNow };
+        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Champions Test Player", Email = $"champions-test-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow };
         seedContext.Players.Add(player);
         await seedContext.SaveChangesAsync();
 
@@ -46,7 +46,7 @@ public sealed class ChampionsControllerTests(PostgresFixture fixture)
     [Fact]
     public async Task GetRecommendations_WithAPersistedRecommendation_ReturnsItMappedWithTheChampionName()
     {
-        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Champions Test Player With Rec", CreatedAtUtc = DateTimeOffset.UtcNow };
+        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Champions Test Player With Rec", Email = $"champions-test-with-rec-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow };
         var playerProfile = new PlayerProfile { Id = Guid.CreateVersion7(), PlayerId = player.Id, LastUpdatedAtUtc = DateTimeOffset.UtcNow };
         var championProfile = new ChampionProfile
         {
@@ -106,7 +106,7 @@ public sealed class ChampionsControllerTests(PostgresFixture fixture)
     {
         await using var dbContext = fixture.CreateDbContext();
         var controller = BuildController(dbContext, Guid.CreateVersion7());
-        controller.Request.Headers.Remove("X-Player-Id");
+        TestAuthentication.ClearCallerPlayerId(controller.HttpContext);
 
         var result = await controller.GetRecommendations(CancellationToken.None);
 

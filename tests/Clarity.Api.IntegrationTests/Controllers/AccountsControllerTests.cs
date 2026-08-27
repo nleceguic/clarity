@@ -37,14 +37,21 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
-        controller.Request.Headers["X-Player-Id"] = callerPlayerId.ToString();
+        TestAuthentication.SetCallerPlayerId(controller.HttpContext, callerPlayerId);
         return controller;
     }
 
     private async Task<Guid> CreatePlayerAsync()
     {
         await using var dbContext = fixture.CreateDbContext();
-        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Integration Test Player", CreatedAtUtc = DateTimeOffset.UtcNow };
+        var player = new Player
+        {
+            Id = Guid.CreateVersion7(),
+            DisplayName = "Integration Test Player",
+            Email = $"accounts-test-{Guid.NewGuid()}@test.clarity.dev",
+            PasswordHash = "test-hash",
+            CreatedAtUtc = DateTimeOffset.UtcNow,
+        };
         dbContext.Players.Add(player);
         await dbContext.SaveChangesAsync();
         return player.Id;
@@ -125,7 +132,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
-        // Deliberately no X-Player-Id header set.
+        // Deliberately no TestAuthentication.SetCallerPlayerId call — no caller identity.
 
         var result = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
 
@@ -203,7 +210,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     {
         await using var dbContext = fixture.CreateDbContext();
         var controller = BuildController(RiotSuccessResponder, dbContext, Guid.CreateVersion7());
-        controller.Request.Headers.Remove("X-Player-Id");
+        TestAuthentication.ClearCallerPlayerId(controller.HttpContext);
 
         var result = await controller.Ingest(Guid.CreateVersion7(), count: null, CancellationToken.None);
 

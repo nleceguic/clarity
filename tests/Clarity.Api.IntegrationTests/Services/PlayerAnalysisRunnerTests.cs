@@ -40,7 +40,7 @@ public sealed class PlayerAnalysisRunnerTests(PostgresFixture fixture)
         var playerId = Guid.CreateVersion7();
         await using (var setupContext = fixture.CreateDbContext())
         {
-            setupContext.Players.Add(new Player { Id = playerId, DisplayName = "Analysis Runner Test Player", CreatedAtUtc = DateTimeOffset.UtcNow });
+            setupContext.Players.Add(new Player { Id = playerId, DisplayName = "Analysis Runner Test Player", Email = $"analysis-runner-test-1-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow });
             setupContext.PlayerProfiles.Add(new PlayerProfile { Id = Guid.CreateVersion7(), PlayerId = playerId });
             await setupContext.SaveChangesAsync();
         }
@@ -61,7 +61,7 @@ public sealed class PlayerAnalysisRunnerTests(PostgresFixture fixture)
         var playerId = Guid.CreateVersion7();
         await using (var setupContext = fixture.CreateDbContext())
         {
-            setupContext.Players.Add(new Player { Id = playerId, DisplayName = "Analysis Runner Test Player 2", CreatedAtUtc = DateTimeOffset.UtcNow });
+            setupContext.Players.Add(new Player { Id = playerId, DisplayName = "Analysis Runner Test Player 2", Email = $"analysis-runner-test-2-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow });
             setupContext.PlayerProfiles.Add(new PlayerProfile { Id = Guid.CreateVersion7(), PlayerId = playerId });
             await setupContext.SaveChangesAsync();
         }

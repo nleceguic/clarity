@@ -14,7 +14,7 @@ public sealed class DuoControllerTests
         var controller = new DuoController { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
         if (callerPlayerId is { } id)
         {
-            controller.Request.Headers["X-Player-Id"] = id.ToString();
+            TestAuthentication.SetCallerPlayerId(controller.HttpContext, id);
         }
 
         return controller;

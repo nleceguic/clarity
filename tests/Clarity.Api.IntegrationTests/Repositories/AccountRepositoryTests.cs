@@ -27,6 +27,8 @@ public sealed class AccountRepositoryTests(PostgresFixture fixture)
         {
             Id = Guid.CreateVersion7(),
             DisplayName = "Test Player",
+            Email = $"account-repo-test-{Guid.NewGuid()}@test.clarity.dev",
+            PasswordHash = "test-hash",
             CreatedAtUtc = DateTimeOffset.UtcNow,
         };
         dbContext.Players.Add(player);

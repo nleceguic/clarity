@@ -22,7 +22,7 @@ public sealed class MatchIngestionJobIntegrationTests(PostgresFixture fixture)
     private async Task<Guid> SeedAccountAsync()
     {
         await using var dbContext = fixture.CreateDbContext();
-        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Ingestion Test Player", CreatedAtUtc = DateTimeOffset.UtcNow };
+        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Ingestion Test Player", Email = $"ingestion-test-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow };
         var account = new Account
         {
             Id = Guid.CreateVersion7(),

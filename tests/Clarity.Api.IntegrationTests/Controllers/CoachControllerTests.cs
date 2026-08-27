@@ -19,7 +19,7 @@ public sealed class CoachControllerTests
         };
         if (callerPlayerId is { } id)
         {
-            controller.Request.Headers["X-Player-Id"] = id.ToString();
+            TestAuthentication.SetCallerPlayerId(controller.HttpContext, id);
         }
 
         return controller;

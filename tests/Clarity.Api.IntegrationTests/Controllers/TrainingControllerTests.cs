@@ -21,14 +21,14 @@ public sealed class TrainingControllerTests(PostgresFixture fixture)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
-        controller.Request.Headers["X-Player-Id"] = callerPlayerId.ToString();
+        TestAuthentication.SetCallerPlayerId(controller.HttpContext, callerPlayerId);
         return controller;
     }
 
     private static async Task<(Player Player, PlayerProfile Profile, Pattern Pattern, PreventionRule Rule)> SeedPatternAndRuleAsync(
         Persistence.ClarityDbContext dbContext)
     {
-        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Training Test Player", CreatedAtUtc = DateTimeOffset.UtcNow };
+        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Training Test Player", Email = $"training-test-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow };
         var profile = new PlayerProfile { Id = Guid.CreateVersion7(), PlayerId = player.Id, LastUpdatedAtUtc = DateTimeOffset.UtcNow };
         var pattern = new Pattern { Id = Guid.CreateVersion7(), PlayerProfileId = profile.Id, TaxonomyCode = ErrorTaxonomyCode.GankError };
         var rule = new PreventionRule
@@ -52,7 +52,7 @@ public sealed class TrainingControllerTests(PostgresFixture fixture)
     public async Task GetCurrent_NoGoalsYet_ReturnsEmptyList()
     {
         await using var seedContext = fixture.CreateDbContext();
-        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "No Goals Player", CreatedAtUtc = DateTimeOffset.UtcNow };
+        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "No Goals Player", Email = $"training-test-no-goals-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow };
         seedContext.Players.Add(player);
         await seedContext.SaveChangesAsync();
 
@@ -121,7 +121,7 @@ public sealed class TrainingControllerTests(PostgresFixture fixture)
     {
         await using var dbContext = fixture.CreateDbContext();
         var controller = BuildController(dbContext, Guid.CreateVersion7());
-        controller.Request.Headers.Remove("X-Player-Id");
+        TestAuthentication.ClearCallerPlayerId(controller.HttpContext);
 
         var result = await controller.GetCurrent(CancellationToken.None);
 
