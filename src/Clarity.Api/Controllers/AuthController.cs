@@ -1,4 +1,4 @@
-using Clarity.Api.Auth;
+﻿using Clarity.Api.Auth;
 using Clarity.Contracts.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

@@ -1,4 +1,4 @@
-using Clarity.Domain.Entities;
+﻿using Clarity.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Clarity.Persistence.Repositories;

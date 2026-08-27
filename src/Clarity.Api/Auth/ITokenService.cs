@@ -1,4 +1,4 @@
-using Clarity.Domain.Entities;
+﻿using Clarity.Domain.Entities;
 
 namespace Clarity.Api.Auth;
 

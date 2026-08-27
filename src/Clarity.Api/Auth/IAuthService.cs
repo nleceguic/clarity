@@ -1,4 +1,4 @@
-namespace Clarity.Api.Auth;
+﻿namespace Clarity.Api.Auth;
 
 public interface IAuthService
 {

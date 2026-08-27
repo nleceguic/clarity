@@ -1,4 +1,4 @@
-namespace Clarity.Api.Auth;
+﻿namespace Clarity.Api.Auth;
 
 /// <summary>Bound from the <c>JwtSettings</c> config section for Issuer/Audience/expirations, but <see cref="Secret"/> is deliberately never read from that section — <c>Program.cs</c> sets it from the <c>JWT_SIGNING_KEY</c> environment variable only, so the signing key never appears in appsettings.json or source control.</summary>
 public sealed class JwtSettings

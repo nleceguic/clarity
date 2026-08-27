@@ -1,4 +1,4 @@
-namespace Clarity.Contracts.Auth;
+﻿namespace Clarity.Contracts.Auth;
 
 public sealed record AuthResponse(
     string AccessToken,

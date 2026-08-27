@@ -1,4 +1,4 @@
-namespace Clarity.Domain.Entities;
+﻿namespace Clarity.Domain.Entities;
 
 /// <summary>Single-use — the auth service marks the presented token's <see cref="RevokedAtUtc"/> and issues a new one on every refresh (rotation), so a stolen but already-used token can't be replayed.</summary>
 public sealed class RefreshToken
