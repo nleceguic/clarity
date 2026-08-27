@@ -14,6 +14,7 @@ namespace Clarity.Persistence;
 public sealed class ClarityDbContext(DbContextOptions<ClarityDbContext> options) : DbContext(options)
 {
     public DbSet<Player> Players => Set<Player>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Match> Matches => Set<Match>();
     public DbSet<Participant> Participants => Set<Participant>();

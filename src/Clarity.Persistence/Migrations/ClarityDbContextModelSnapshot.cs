@@ -778,8 +778,23 @@ namespace Clarity.Persistence.Migrations
                         .HasColumnType("text")
                         .HasColumnName("display_name");
 
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("password_hash");
+
                     b.HasKey("Id")
                         .HasName("pk_players");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasDatabaseName("ix_players_email");
 
                     b.ToTable("players", "ingestion");
                 });
@@ -930,6 +945,46 @@ namespace Clarity.Persistence.Migrations
                         .HasDatabaseName("ix_prevention_rules_pattern_id");
 
                     b.ToTable("prevention_rules", "profile");
+                });
+
+            modelBuilder.Entity("Clarity.Domain.Entities.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at_utc");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<DateTimeOffset?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("revoked_at_utc");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("token");
+
+                    b.HasKey("Id")
+                        .HasName("pk_refresh_tokens");
+
+                    b.HasIndex("PlayerId")
+                        .HasDatabaseName("ix_refresh_tokens_player_id");
+
+                    b.HasIndex("Token")
+                        .IsUnique()
+                        .HasDatabaseName("ix_refresh_tokens_token");
+
+                    b.ToTable("refresh_tokens", "ingestion");
                 });
 
             modelBuilder.Entity("Clarity.Domain.Entities.RootCause", b =>
@@ -1334,6 +1389,16 @@ namespace Clarity.Persistence.Migrations
                         .HasConstraintName("fk_prevention_rules_training_goals_active_training_goal_id");
                 });
 
+            modelBuilder.Entity("Clarity.Domain.Entities.RefreshToken", b =>
+                {
+                    b.HasOne("Clarity.Domain.Entities.Player", null)
+                        .WithMany("RefreshTokens")
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_refresh_tokens_players_player_id");
+                });
+
             modelBuilder.Entity("Clarity.Domain.Entities.Strength", b =>
                 {
                     b.HasOne("Clarity.Domain.Entities.DecisionPoint", null)
@@ -1385,6 +1450,8 @@ namespace Clarity.Persistence.Migrations
                     b.Navigation("Accounts");
 
                     b.Navigation("Profile");
+
+                    b.Navigation("RefreshTokens");
 
                     b.Navigation("TrainingGoals");
                 });

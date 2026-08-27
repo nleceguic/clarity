@@ -14,6 +14,9 @@ public sealed class PlayerConfiguration : IEntityTypeConfiguration<Player>
         builder.Property(p => p.Id).ValueGeneratedNever();
 
         builder.Property(p => p.DisplayName).IsRequired();
+        builder.Property(p => p.Email).IsRequired().HasMaxLength(256);
+        builder.HasIndex(p => p.Email).IsUnique();
+        builder.Property(p => p.PasswordHash).IsRequired();
         builder.Property(p => p.CreatedAtUtc).IsRequired();
 
         builder.HasMany(p => p.Accounts)
@@ -24,6 +27,11 @@ public sealed class PlayerConfiguration : IEntityTypeConfiguration<Player>
         builder.HasMany(p => p.TrainingGoals)
             .WithOne()
             .HasForeignKey(g => g.PlayerId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(p => p.RefreshTokens)
+            .WithOne()
+            .HasForeignKey(t => t.PlayerId)
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(p => p.Profile)
