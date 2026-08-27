@@ -23,8 +23,10 @@ DELETE FROM ingestion."matches" WHERE "id" = '44444444-4444-4444-4444-4444444444
 DELETE FROM ingestion."accounts" WHERE "player_id" = '11111111-1111-1111-1111-111111111111';
 DELETE FROM ingestion."players" WHERE "id" = '11111111-1111-1111-1111-111111111111';
 
-INSERT INTO ingestion."players" ("id", "display_name", "created_at_utc")
-VALUES ('11111111-1111-1111-1111-111111111111', 'E2E Dev Player', now());
+-- password_hash is BCrypt.Net-Next's hash of "correct-horse-battery-staple" (Phase 18) — the E2E
+-- test logs in through the real UI as this player, matching the same algorithm AuthService uses.
+INSERT INTO ingestion."players" ("id", "display_name", "email", "password_hash", "created_at_utc")
+VALUES ('11111111-1111-1111-1111-111111111111', 'E2E Dev Player', 'e2e-dev-player@test.clarity.dev', '$2a$11$p2bEwY3.2vOnOmqzbLDVu.WLEfqqfWwDI6MEW6NDUG/XAfmTE3Tsu', now());
 
 INSERT INTO ingestion."accounts" ("id", "player_id", "puuid", "region", "riot_game_name", "riot_tag_line", "summoner_level", "is_verified", "linked_at_utc")
 VALUES ('66666666-6666-6666-6666-666666666666', '11111111-1111-1111-1111-111111111111', 'e2e-puuid-001', 'euw1', 'E2EDev', 'EUW', 250, true, now());

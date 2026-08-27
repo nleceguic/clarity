@@ -4,7 +4,14 @@ import { test, expect } from "@playwright/test";
 const SEEDED_MATCH_ID = "44444444-4444-4444-4444-444444444444";
 
 test("dashboard → match report → timeline click → champion recommendations", async ({ page }) => {
-  await page.goto("/dashboard");
+  // Phase 18: the app now requires a real login — logs in as the seeded E2E player (seed.sql)
+  // rather than relying on the retired X-Player-Id dev-mode header.
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("e2e-dev-player@test.clarity.dev");
+  await page.getByLabel("Password").fill("correct-horse-battery-staple");
+  await page.getByRole("button", { name: "Log in" }).click();
+
+  await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   // Only one match is seeded — real insufficient-data state, not a mock.
   //

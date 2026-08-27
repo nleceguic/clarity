@@ -257,6 +257,9 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     if (response.status === 401) {
       clearTokens();
       if (typeof window !== "undefined") {
+        // Plain lib module, not a component — no useRouter() available here, and a hard
+        // navigation is actually desired to clear all in-memory app state after auth failure.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.assign("/login");
       }
     }
