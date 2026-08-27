@@ -6,8 +6,6 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-clarity}
       POSTGRES_USER: ${POSTGRES_USER:-clarity}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -19,8 +17,6 @@ services:
   redis:
     image: redis:7
     restart: unless-stopped
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -46,8 +42,6 @@ services:
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-sk-ant-00000000000000000000000000000000000000000000}"
       JWT_SIGNING_KEY: "${JWT_SIGNING_KEY:-CHANGE_ME_INSECURE_DEV_ONLY_SIGNING_KEY_1234567890}"
       Cors__AllowedOrigins__0: "${FRONTEND_ORIGIN:-http://localhost:3000}"
-    ports:
-      - "${API_PORT:-8080}:8080"
 
   worker:
     build:

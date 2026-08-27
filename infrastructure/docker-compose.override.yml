@@ -1,0 +1,18 @@
+# Local development conveniences — `docker compose up` auto-merges this file with
+# docker-compose.yml when both are present in the same directory, so this needs no `-f` flag and
+# every existing local workflow (`docker compose up -d`) keeps working exactly as before. The base
+# file publishes no host ports on its own (it "works anywhere", including a prod host where nothing
+# should be host-exposed by default) — this file re-adds the ports a developer's browser, `psql`, or
+# `redis-cli` needs to reach these containers from outside Docker.
+services:
+  postgres:
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  redis:
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+
+  api:
+    ports:
+      - "${API_PORT:-8080}:8080"

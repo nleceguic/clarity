@@ -1,0 +1,33 @@
+# Production overlay — explicit opt-in, not auto-merged like docker-compose.override.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Only `api` publishes a host port (no reverse proxy exists in front of it yet — Phase 20/21 may
+# introduce one, at which point this can drop to an internal-network-only port too). postgres/redis/
+# worker stay unpublished, reachable only from other containers on the compose network — matches the
+# self-hosted, single-server, small-user-base scale this project targets (Spec's own constraint
+# against heavier infrastructure investment).
+#
+# `json-file` with size/count limits is log *rotation* hygiene only (prevents unbounded disk growth
+# from `docker logs`) — actual log *shipping*/aggregation is out of scope per that same constraint;
+# structured JSON to stdout (see Program.cs's Serilog config) is what a future lightweight log
+# collector would read directly from the Docker log driver.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    logging: *default-logging
+
+  redis:
+    logging: *default-logging
+
+  api:
+    ports:
+      - "${API_PORT:-8080}:8080"
+    logging: *default-logging
+
+  worker:
+    logging: *default-logging
