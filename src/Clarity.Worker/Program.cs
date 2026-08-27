@@ -18,8 +18,26 @@ using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Serilog;
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context, services, configuration) =>
+{
+    configuration
+        .ReadFrom.Configuration(context.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext();
+
+    if (context.HostingEnvironment.IsDevelopment())
+    {
+        configuration.WriteTo.Console();
+    }
+    else
+    {
+        configuration.WriteTo.Console(new Serilog.Formatting.Compact.CompactJsonFormatter());
+    }
+});
 
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
@@ -81,6 +99,11 @@ builder.Services.AddScoped<IRootCauseRepository, RootCauseRepository>();
 builder.Services.AddScoped<IPreventionRuleRepository, PreventionRuleRepository>();
 builder.Services.AddScoped<IAnalysisPipelineOrchestrator, AnalysisPipelineOrchestrator>();
 
+// Liveness only (Predicate = _ => false below skips every check, so none need registering here) —
+// Worker serves no user-facing requests, so there's no load-balancer readiness decision to make;
+// a dependency being down already surfaces as failed-job logs/metrics instead.
+builder.Services.AddHealthChecks();
+
 builder.Services.AddHangfire(config => config
     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
     .UseSimpleAssemblyNameTypeSerializer()
@@ -88,15 +111,19 @@ builder.Services.AddHangfire(config => config
     .UsePostgreSqlStorage(c => c.UseNpgsqlConnection(connectionString)));
 builder.Services.AddHangfireServer();
 
-var host = builder.Build();
+var app = builder.Build();
 
-// Dashboard UI (Hangfire.AspNetCore's UseHangfireDashboard) needs a Kestrel/IApplicationBuilder
-// pipeline, which this Worker Service host doesn't have — see the Phase 6 completion summary.
-// AddHangfireServer() above is fully functional without it; job execution shows up in the logs.
-var ingestionCron = host.Services.GetRequiredService<IConfiguration>()["Ingestion:CronExpression"] ?? Cron.Hourly();
+// Phase 19: converted from Host.CreateApplicationBuilder to WebApplication.CreateBuilder purely to
+// give this process a Kestrel listener for /health and /metrics — DI/config wiring above is
+// unchanged either way. Hangfire's own dashboard UI (Hangfire.AspNetCore's UseHangfireDashboard)
+// is still deliberately not mapped — see the Phase 6 completion summary; AddHangfireServer() is
+// fully functional without it, job execution shows up in the logs.
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false });
+
+var ingestionCron = app.Services.GetRequiredService<IConfiguration>()["Ingestion:CronExpression"] ?? Cron.Hourly();
 RecurringJob.AddOrUpdate<RecurringIngestionScheduler>(
     "recurring-match-ingestion",
     scheduler => scheduler.RunForAllLinkedAccountsAsync(CancellationToken.None),
     ingestionCron);
 
-host.Run();
+app.Run();

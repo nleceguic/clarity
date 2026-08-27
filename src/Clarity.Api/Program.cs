@@ -18,8 +18,27 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context, services, configuration) =>
+{
+    configuration
+        .ReadFrom.Configuration(context.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext();
+
+    if (context.HostingEnvironment.IsDevelopment())
+    {
+        configuration.WriteTo.Console();
+    }
+    else
+    {
+        // Single-line JSON per event — appropriate for Docker's log driver to collect from stdout.
+        configuration.WriteTo.Console(new Serilog.Formatting.Compact.CompactJsonFormatter());
+    }
+});
 
 // Add services to the container.
 
@@ -181,6 +200,19 @@ builder.Services.AddAiCoach();
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+
+// HttpContext.TraceIdentifier is Kestrel's own per-request unique id — pushed into every log
+// scope for the lifetime of the request so a support engineer can grep one request's full story
+// out of the structured JSON stream by a single correlation id.
+app.Use(async (context, next) =>
+{
+    using (Serilog.Context.LogContext.PushProperty("TraceId", context.TraceIdentifier))
+    {
+        await next();
+    }
+});
+app.UseSerilogRequestLogging();
+
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 app.UseSwagger();
