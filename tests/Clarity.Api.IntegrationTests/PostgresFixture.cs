@@ -36,6 +36,9 @@ public sealed class PostgresFixture : IAsyncLifetime
         }
     }
 
+    public string ConnectionString =>
+        _container?.GetConnectionString() ?? throw new InvalidOperationException($"{nameof(PostgresFixture)} has not been initialized.");
+
     public ClarityDbContext CreateDbContext()
     {
         if (_container is null)

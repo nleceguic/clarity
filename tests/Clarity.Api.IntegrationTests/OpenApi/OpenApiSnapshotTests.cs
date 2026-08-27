@@ -10,6 +10,7 @@ namespace Clarity.Api.IntegrationTests.OpenApi;
 /// "ACTUAL (normalized)" content written to <c>swagger.v1.actual.json</c> next to the snapshot file
 /// over <c>swagger.v1.json</c>, and re-run to confirm it passes.
 /// </summary>
+[Collection(PostgresCollection.Name)]
 public sealed class OpenApiSnapshotTests(ClarityApiFactory factory) : IClassFixture<ClarityApiFactory>
 {
     private static readonly string SnapshotPath = Path.Combine(AppContext.BaseDirectory, "OpenApi", "Snapshots", "swagger.v1.json");
