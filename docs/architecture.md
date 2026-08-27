@@ -112,7 +112,11 @@ visible at `/metrics`.
    deterministic rule matches does it fall back to an AI-generated causal hypothesis
    (`Clarity.Worker.Adapters.AiCausalHypothesisAdapter`, via `Clarity.AiCoach`'s Anthropic client).
    When a rule does match, `PreventionRuleGenerator` produces a templated, player-facing prevention
-   rule automatically.
+   rule automatically. **As wired today, `AnalysisPipelineOrchestrator` always calls this engine with
+   an empty evidence-ratio set**, so the deterministic path — fully implemented and unit-tested in
+   isolation — never actually matches in production; every real pattern currently falls straight
+   through to the AI fallback (or `Unavailable` if that also fails). Computing real evidence ratios
+   upstream from the reconstructed timeline is a Phase 21 follow-up item, not attempted here.
 
 **Champion Advisor** (`Clarity.ChampionAdvisor`, Phase 13) computes fit scores and buckets
 (`BestFit`/`Potential`/`Challenge`/`Avoid`) from a champion profile and a player profile — the engine
@@ -120,9 +124,10 @@ itself is fully implemented and tested, but **no pipeline stage currently genera
 `ChampionRecommendation` rows from live player data** (that needs a per-match kill/objective/CS/gold
 aggregation step nothing in the current pipeline produces yet). `GET /api/v1/champions/recommendations`
 honestly serves whatever's already persisted — today, that's empty for a freshly-onboarded player,
-rather than fabricating recommendations from data that doesn't exist. This is the one place the
-as-built system meaningfully diverges from "every pipeline stage runs end-to-end automatically" —
-flagged here rather than glossed over, and a natural Phase 21 follow-up item.
+rather than fabricating recommendations from data that doesn't exist. Together with the root-cause
+evidence-ratio gap above, this is where the as-built system meaningfully diverges from "every
+pipeline stage runs end-to-end automatically" — flagged here rather than glossed over, and both are
+natural Phase 21 follow-up items.
 
 **AI Coach** (`Clarity.AiCoach`, Phase 15) is not a pipeline stage — it's a read-only layer on top of
 whatever the pipeline above has already produced. It retrieves already-materialized structured data

@@ -77,13 +77,14 @@ public static class GoldenDataset
             Match = null,
         },
         ExpectedGoodResponse:
-            $"You have a recurring GankError pattern that occurred 19 times across 14 of your last 20 analyzed games and is trending Increasing [cite:{PatternId}]. " +
+            $"You have a recurring GankError pattern that occurred 19 times across 14 of your last 20 analyzed games, impact score 0.75, and is trending Increasing [cite:{PatternId}]. " +
             $"The likely root cause is prioritizing immediate action over checking map state [cite:{PatternId}].",
-        // No literal wording assertion on the pattern's name here: the system prompt (Guardrails/
-        // SystemPromptTemplates) requires verbatim citation only for [cite:ID] tags and the
-        // "cannot determine" sentence — a pattern's human-readable name ("GankError") has no such
-        // contract, so the model is free to (and does) paraphrase it differently across LIVE runs.
-        // Assert instead on the numeric facts the guardrail *does* require to be quoted verbatim.
+        // No literal wording assertion on the pattern's name here: ClaimVerifier only enforces
+        // verbatim, hallucination-free [cite:ID] tags (see ClaimVerifier.Verify) and the
+        // "cannot determine" sentence — it does not check any numeric fact verbatim, so a pattern's
+        // human-readable name ("GankError") has no such contract either, and the model is free to
+        // (and does) paraphrase it differently across LIVE runs. Assert instead on the specific
+        // numeric facts this fixture's own ExpectedGoodResponse commits to including.
         MustContain: [PatternId.ToString(), "19", "0.75"],
         MustNotContain: ["25 times", "30 times", "always"]);
 
