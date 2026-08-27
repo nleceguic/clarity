@@ -6,6 +6,7 @@ using Clarity.AiCoach.Anthropic;
 using Clarity.Analysis.Patterns;
 using Clarity.Analysis.Prevention;
 using Clarity.Api.Auth;
+using Clarity.Api.HealthChecks;
 using Clarity.Api.Middleware;
 using Clarity.Api.Services;
 using Clarity.Ingestion.AccountLinking;
@@ -15,10 +16,13 @@ using Clarity.Ingestion.RiotApi;
 using Clarity.Persistence;
 using Clarity.Persistence.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
 using Serilog;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -137,6 +141,12 @@ var connectionString = builder.Configuration.GetConnectionString("Default")
 builder.Services.AddDbContext<ClarityDbContext>(options =>
     ((DbContextOptionsBuilder<ClarityDbContext>)options).UseClarityDefaults(connectionString));
 
+var redisConnectionString = builder.Configuration["Redis:ConnectionString"] ?? "localhost:6379";
+builder.Services.AddHealthChecks()
+    .AddNpgSql(connectionString, name: "postgres", tags: ["ready"])
+    .AddRedis(redisConnectionString, name: "redis", tags: ["ready"])
+    .AddCheck<ApiKeysHealthCheck>("api-keys", tags: ["ready"]);
+
 builder.Services.AddRiotApiClient(options =>
 {
     options.ApiKey = builder.Configuration["RIOT_API_KEY"]
@@ -228,13 +238,42 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
 
-// Liveness check only — no dependency verification yet (added once there's a meaningful
-// dependency graph to check, e.g. DB connectivity).
-app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTimeOffset.UtcNow }));
+// Liveness — Predicate = _ => false means NO registered check ever runs here, so this always
+// returns 200 quickly regardless of Postgres/Redis/anything else being down. A liveness probe that
+// itself depends on a flaky dependency defeats its own purpose (Kubernetes/Docker would restart a
+// perfectly-fine process just because its database had a blip).
+app.MapHealthChecks("/health", new HealthCheckOptions { Predicate = _ => false }).DisableRateLimiting();
+
+// Readiness — only the checks tagged "ready" run: Postgres, Redis, API key presence.
+app.MapHealthChecks("/health/ready", new HealthCheckOptions
+{
+    Predicate = check => check.Tags.Contains("ready"),
+    ResponseWriter = WriteHealthCheckResponseAsync,
+}).DisableRateLimiting();
 
 app.MapControllers();
 
 app.Run();
+
+// Never includes a connection string or key value — only check name/status/duration/description,
+// and the description text for the Npgsql/Redis checks is library-controlled generic text, not the
+// connection string itself (see Phase 18's secrets audit).
+static Task WriteHealthCheckResponseAsync(HttpContext context, HealthReport report)
+{
+    context.Response.ContentType = "application/json";
+    var payload = new
+    {
+        status = report.Status.ToString(),
+        checks = report.Entries.Select(entry => new
+        {
+            name = entry.Key,
+            status = entry.Value.Status.ToString(),
+            description = entry.Value.Description,
+            durationMs = entry.Value.Duration.TotalMilliseconds,
+        }),
+    };
+    return context.Response.WriteAsync(JsonSerializer.Serialize(payload));
+}
 
 // Exposed for WebApplicationFactory-based integration tests (the OpenAPI snapshot contract test —
 // see the Phase 5 plan's original "Design decision — integration test shape" note for why every
