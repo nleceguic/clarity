@@ -1,1 +1,141 @@
-<!-- TODO: Phase 20 -->
+# Troubleshooting
+
+No automated alerting exists in this system by design (a deliberate MVP scope decision — see
+`docs/architecture.md`'s observability notes: at this scale, a single-operator self-hosted
+deployment, an alerting pipeline is more operational overhead than the failure rate justifies).
+Every entry below is a **manual** diagnostic procedure — run these when something looks wrong, not
+triggered automatically.
+
+## Ingestion is rate-limited by Riot
+
+**Symptom:** match ingestion (`POST /api/v1/accounts/{id}/ingest`, or the worker's hourly recurring
+job) is slow or stalls; logs show `RiotApiRateLimitedException` / a 503 response with a `Retry-After`
+header.
+
+**Why:** `Clarity.Ingestion.RateLimiting`'s token-bucket limiter is deliberately conservative about
+Riot's own per-key rate limits (Phase 6) — this is expected behavior under sustained ingestion load,
+not a bug.
+
+**Diagnose:**
+
+```bash
+docker compose -f infrastructure/docker-compose.yml -f infrastructure/docker-compose.override.yml logs api worker | grep -i "rate limit"
+```
+
+Look for `"Rate limited by Riot; backing off {RetryAfter} before retrying."` (logged by
+`MatchIngestionJob`) — this confirms the limiter is working as designed and will resume
+automatically. If ingestion never recovers, check the actual Riot API key's rate limit tier at
+https://developer.riotgames.com/ — a personal development key has a much lower limit than a
+production key.
+
+**Manual fix:** none needed for transient backoff. If a specific account is permanently stuck,
+retrigger it directly: `POST /api/v1/accounts/{accountId}/ingest` with a valid JWT.
+
+## Database migration failure
+
+**Symptom:** `dotnet ef database update` errors out, or the api/worker containers throw
+`Npgsql.PostgresException`/EF Core migration errors on startup (check with `docker compose logs api`).
+
+**Why:** the api/worker containers do **not** auto-apply EF Core migrations on startup — this is a
+deliberate current gap (flagged, not silently worked around) rather than a hidden feature; migrations
+must always be applied manually.
+
+**Diagnose:**
+
+```bash
+dotnet ef migrations list --project src/Clarity.Persistence --connection "Host=localhost;Port=5432;Database=clarity;Username=clarity;Password=changeme"
+```
+
+Migrations marked `(Pending)` haven't been applied to that database yet. Compare against
+`src/Clarity.Persistence/Migrations/` in the code you're running — a mismatch (code expects a
+migration the database doesn't have) is the single most common cause of a fresh deploy failing.
+
+**Fix:**
+
+```bash
+dotnet ef database update --project src/Clarity.Persistence --connection "<the real connection string>"
+```
+
+If a specific migration fails partway through (rare — usually a data-shape issue in a custom
+migration), inspect the migration's `Up()` method in `src/Clarity.Persistence/Migrations/` and the
+exact Postgres error; EF Core migrations in this project run inside a transaction by default, so a
+failed migration doesn't leave the schema half-updated.
+
+## AI Coach eval regression
+
+**Symptom:** the `nightly.yml` workflow's `ai-coach-eval` job is red, or
+`dotnet test tests/Clarity.AiCoach.Evals` fails locally.
+
+**Why this is allowed to happen without blocking anything:** the golden-dataset eval sweep
+(`Clarity.AiCoach.Evals`) is deliberately excluded from the required-on-every-push CI workflow
+(`ci.yml`) — it's slow, and in a future mode where it calls the real Anthropic API it would also cost
+LLM tokens on every push. It runs nightly plus on-demand instead, and a red nightly run is
+**informational**, not merge-blocking.
+
+**Diagnose:**
+
+```bash
+dotnet test tests/Clarity.AiCoach.Evals --configuration Release
+```
+
+The failure message lists exactly which golden example failed and why (e.g.
+`Missing required content: "0.75"`) — `EvalReportWriter` also (re)writes
+`tests/Clarity.AiCoach.Evals/EvalResults/eval-report.md` on every run, which is the tracked artifact
+`docs/architecture.md`'s observability table refers to for comparing consecutive runs.
+
+**Fix:** this is a content/prompt-quality regression, not an infrastructure issue — compare the
+failing example's actual output against `tests/Clarity.AiCoach.Evals/GoldenDataset.cs`'s expected
+content and either fix the prompt/guardrail logic in `Clarity.AiCoach` (if the regression is real) or
+update the golden dataset's expectation (only if the expectation itself was wrong — same
+never-silently-edit-to-make-it-pass discipline as the analysis engines' golden-output tests, see
+`docs/development-guide.md`).
+
+## Health check failures
+
+**Symptom:** `GET /health/ready` returns `503`, or a container's `docker compose ps` shows it as
+unhealthy/restarting.
+
+**Diagnose — start with the readiness endpoint itself, it tells you exactly which dependency is down:**
+
+```bash
+curl -s http://localhost:8080/health/ready
+```
+
+(pipe through `| jq .`/`| python -m json.tool` for pretty-printing if you have either installed —
+neither is required, the raw output is already small enough to read directly.) Returns e.g.:
+
+```json
+{"status":"Unhealthy","checks":[{"name":"postgres","status":"Unhealthy","description":"...","durationMs":6.2},{"name":"redis","status":"Healthy","description":null,"durationMs":1.8},{"name":"api-keys","status":"Healthy","description":null,"durationMs":0.06}]}
+```
+
+- **`postgres` unhealthy** → `docker compose ps postgres` (is the container even running?) →
+  `docker compose logs postgres` → confirm `POSTGRES_PASSWORD`/`POSTGRES_DB`/`POSTGRES_USER` in
+  `.env` match what the `api`/`worker` containers were started with (a `.env` change after the
+  containers were first created doesn't retroactively apply — recreate them:
+  `docker compose up -d --force-recreate`).
+- **`redis` unhealthy** → same pattern, `docker compose logs redis`.
+- **`api-keys` unhealthy** → `RIOT_API_KEY` or `ANTHROPIC_API_KEY` is empty/whitespace in the running
+  container's environment — check `docker compose config` renders the value you expect from `.env`.
+
+**`GET /health` (liveness) should never return anything but `200`** while the process is up at all —
+if it's unreachable, the process itself is down or hasn't started; check `docker compose logs api` /
+`docker compose logs worker` for a startup exception instead (liveness deliberately checks nothing,
+so a liveness failure is a process-level problem, not a dependency problem).
+
+**Worker's health/metrics endpoints** are on an internal-only port (`8081`, not published to the
+host) — reach them from another container on the same network:
+
+```bash
+docker run --rm --network infrastructure_default curlimages/curl -s http://worker:8081/health
+```
+
+## General: reading structured logs
+
+Every log line is a single JSON object (Serilog's compact format) outside Development mode, tagged
+with a `TraceId` matching the request that produced it:
+
+```bash
+docker compose logs api | grep '"TraceId":"<the-id-from-a-failed-response>"'
+```
+
+traces one request's full server-side story end to end.
