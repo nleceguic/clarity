@@ -1,7 +1,11 @@
-﻿using Clarity.AiCoach;
+﻿using System.Security.Claims;
+using System.Text;
+using System.Threading.RateLimiting;
+using Clarity.AiCoach;
 using Clarity.AiCoach.Anthropic;
 using Clarity.Analysis.Patterns;
 using Clarity.Analysis.Prevention;
+using Clarity.Api.Auth;
 using Clarity.Api.Middleware;
 using Clarity.Api.Services;
 using Clarity.Ingestion.AccountLinking;
@@ -10,13 +14,91 @@ using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
 using Clarity.Persistence;
 using Clarity.Persistence.Repositories;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 
 builder.Services.AddControllers();
+
+var jwtSecret = builder.Configuration["JWT_SIGNING_KEY"]
+    ?? throw new InvalidOperationException("JWT_SIGNING_KEY is not configured.");
+var jwtSettingsSection = builder.Configuration.GetSection(JwtSettings.SectionName);
+var jwtIssuer = jwtSettingsSection["Issuer"] ?? "Clarity";
+var jwtAudience = jwtSettingsSection["Audience"] ?? "ClarityClients";
+
+builder.Services.Configure<JwtSettings>(options =>
+{
+    options.Secret = jwtSecret;
+    options.Issuer = jwtIssuer;
+    options.Audience = jwtAudience;
+    options.AccessTokenExpirationMinutes = jwtSettingsSection.GetValue("AccessTokenExpirationMinutes", 15);
+    options.RefreshTokenExpirationDays = jwtSettingsSection.GetValue("RefreshTokenExpirationDays", 7);
+});
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+            ValidateIssuer = true,
+            ValidIssuer = jwtIssuer,
+            ValidateAudience = true,
+            ValidAudience = jwtAudience,
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero,
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+    ?? ["http://localhost:3000"];
+
+builder.Services.AddCors(options =>
+{
+    // No AllowCredentials(): the frontend sends the JWT in the Authorization header, not a
+    // cookie, so the browser never needs to send credentials cross-origin for this to work.
+    options.AddPolicy("Frontend", policy => policy
+        .WithOrigins(allowedOrigins)
+        .AllowAnyHeader()
+        .AllowAnyMethod());
+});
+
+var rateLimitPermitLimit = builder.Configuration.GetValue("RateLimiting:PermitLimit", 100);
+var rateLimitWindowSeconds = builder.Configuration.GetValue("RateLimiting:WindowSeconds", 60);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Partitioned by authenticated player id where available (every ClarityControllerBase
+    // endpoint), falling back to remote IP for the anonymous /api/v1/auth/* endpoints — distinct
+    // from and in addition to Clarity.Ingestion.RateLimiting's outbound, Riot-API-facing limiter.
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+    {
+        var partitionKey = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } playerId
+            ? $"player:{playerId}"
+            : $"ip:{httpContext.Connection.RemoteIpAddress}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(partitionKey, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = rateLimitPermitLimit,
+            Window = TimeSpan.FromSeconds(rateLimitWindowSeconds),
+            QueueLimit = 0,
+        });
+    });
+});
+
+builder.Services.AddScoped<IPlayerRepository, PlayerRepository>();
+builder.Services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+builder.Services.AddScoped<ITokenService, TokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 // Phase 14: Swashbuckle replaces the built-in Microsoft.AspNetCore.OpenApi generator used through
 // Phase 5 — one OpenAPI generator, with the snapshot contract test (Clarity.Api.IntegrationTests)
@@ -109,6 +191,9 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+app.UseCors("Frontend");
+app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 // Liveness check only — no dependency verification yet (added once there's a meaningful
