@@ -1,6 +1,4 @@
-import { DEV_PLAYER_ID } from "@/lib/dev-player";
-
-export { DEV_PLAYER_ID };
+import { getAccessToken, refreshAccessToken, clearTokens } from "@/lib/auth";
 
 // ---- GET /api/v1/player/profile — Clarity.Contracts/Player/PlayerProfileResponse.cs ----
 export interface PlayerProfileResponse {
@@ -233,17 +231,35 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+async function doFetch(path: string, init: RequestInit | undefined, accessToken: string | null): Promise<Response> {
+  return fetch(path, {
     ...init,
     headers: {
-      "X-Player-Id": DEV_PLAYER_ID,
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
       ...init?.headers,
     },
   });
+}
+
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  let accessToken = getAccessToken();
+  let response = await doFetch(path, init, accessToken);
+
+  if (response.status === 401) {
+    accessToken = await refreshAccessToken();
+    if (accessToken) {
+      response = await doFetch(path, init, accessToken);
+    }
+  }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      clearTokens();
+      if (typeof window !== "undefined") {
+        window.location.assign("/login");
+      }
+    }
     throw new ApiError(response.status, `${init?.method ?? "GET"} ${path} failed with ${response.status}`);
   }
 
