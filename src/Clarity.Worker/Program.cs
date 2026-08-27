@@ -127,8 +127,14 @@ var app = builder.Build();
 app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false });
 app.MapPrometheusScrapingEndpoint("/metrics");
 
+// Phase 19: the static RecurringJob facade depends on the process-global JobStorage.Current,
+// which was never reliably initialized by this point in a fresh container start — surfaced by
+// finally running `docker compose up --build` against an empty volume, something no earlier phase
+// had actually exercised end-to-end. Hangfire's own exception message recommends exactly this fix:
+// the DI-resolved IRecurringJobManager instance instead of the static one.
 var ingestionCron = app.Services.GetRequiredService<IConfiguration>()["Ingestion:CronExpression"] ?? Cron.Hourly();
-RecurringJob.AddOrUpdate<RecurringIngestionScheduler>(
+var recurringJobManager = app.Services.GetRequiredService<IRecurringJobManager>();
+recurringJobManager.AddOrUpdate<RecurringIngestionScheduler>(
     "recurring-match-ingestion",
     scheduler => scheduler.RunForAllLinkedAccountsAsync(CancellationToken.None),
     ingestionCron);
