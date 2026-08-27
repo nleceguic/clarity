@@ -26,7 +26,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         }
         catch (Exception exception)
         {
-            var (statusCode, title, retryAfter) = Map(exception);
+            var (statusCode, title, retryAfter, detail) = Map(exception);
             logger.LogError(exception, "Request failed with an unhandled exception, mapped to HTTP {StatusCode}.", statusCode);
 
             if (retryAfter is { } value)
@@ -41,7 +41,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
             {
                 Status = statusCode,
                 Title = title,
-                Detail = exception.Message,
+                Detail = detail,
                 Type = $"https://httpstatuses.com/{statusCode}",
             };
 
@@ -50,16 +50,19 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
     }
 
     /// <summary>Internal (not private) so <c>ExceptionHandlingMiddlewareTests</c> can verify every mapping directly, without needing a live HTTP pipeline.</summary>
-    internal static (int StatusCode, string Title, TimeSpan? RetryAfter) Map(Exception exception) => exception switch
+    internal static (int StatusCode, string Title, TimeSpan? RetryAfter, string Detail) Map(Exception exception) => exception switch
     {
-        AccountNotFoundException => (StatusCodes.Status404NotFound, "Account not found", null),
-        AccountAlreadyLinkedException => (StatusCodes.Status409Conflict, "Account already linked to a different player", null),
-        UnsupportedRegionException => (StatusCodes.Status400BadRequest, "Unsupported region", null),
-        RiotApiRateLimitedException riotRateLimited => (StatusCodes.Status503ServiceUnavailable, "The Riot API is rate-limited", riotRateLimited.RetryAfter),
-        RiotApiUnexpectedResponseException => (StatusCodes.Status502BadGateway, "The Riot API returned an unexpected response", null),
-        RiotApiUnexpectedStatusException => (StatusCodes.Status502BadGateway, "The Riot API returned an unexpected response", null),
-        MatchIngestionException => (StatusCodes.Status502BadGateway, "Match ingestion failed", null),
-        RateLimiterQueueFullException => (StatusCodes.Status503ServiceUnavailable, "Too many requests are already queued for the upstream rate limiter", null),
-        _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred", null),
+        AccountNotFoundException => (StatusCodes.Status404NotFound, "Account not found", null, exception.Message),
+        AccountAlreadyLinkedException => (StatusCodes.Status409Conflict, "Account already linked to a different player", null, exception.Message),
+        UnsupportedRegionException => (StatusCodes.Status400BadRequest, "Unsupported region", null, exception.Message),
+        RiotApiRateLimitedException riotRateLimited => (StatusCodes.Status503ServiceUnavailable, "The Riot API is rate-limited", riotRateLimited.RetryAfter, exception.Message),
+        RiotApiUnexpectedResponseException => (StatusCodes.Status502BadGateway, "The Riot API returned an unexpected response", null, exception.Message),
+        RiotApiUnexpectedStatusException => (StatusCodes.Status502BadGateway, "The Riot API returned an unexpected response", null, exception.Message),
+        MatchIngestionException => (StatusCodes.Status502BadGateway, "Match ingestion failed", null, exception.Message),
+        RateLimiterQueueFullException => (StatusCodes.Status503ServiceUnavailable, "Too many requests are already queued for the upstream rate limiter", null, exception.Message),
+        // Deliberately NOT exception.Message here — an unclassified exception (e.g. an Npgsql
+        // connection failure) can embed the DB connection string/password; every *expected*
+        // exception type above already carries a safe, developer-authored message instead.
+        _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred", null, "An unexpected error occurred. Contact support if this persists."),
     };
 }
