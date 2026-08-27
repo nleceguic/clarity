@@ -16,8 +16,12 @@ namespace Clarity.Api.IntegrationTests.MatchIngestion;
 [Collection(PostgresCollection.Name)]
 public sealed class MatchIngestionJobIntegrationTests(PostgresFixture fixture)
 {
-    private const string Puuid = "integration-ingestion-puuid";
-    private static readonly string[] MatchIds = ["NA1_5000000001", "NA1_5000000002", "NA1_5000000003"];
+    /// <summary>
+    /// Generates a fresh 3-id set per test — a shared static array would collide once more than one
+    /// test in this class (or file) has run against the shared Postgres container, since
+    /// <c>matches.riot_match_id</c> is unique and row-count assertions scope to these exact ids.
+    /// </summary>
+    private static string[] NewMatchIds() => [$"NA1_{Guid.NewGuid()}", $"NA1_{Guid.NewGuid()}", $"NA1_{Guid.NewGuid()}"];
 
     private async Task<Guid> SeedAccountAsync()
     {
@@ -27,7 +31,7 @@ public sealed class MatchIngestionJobIntegrationTests(PostgresFixture fixture)
         {
             Id = Guid.CreateVersion7(),
             PlayerId = player.Id,
-            Puuid = Puuid,
+            Puuid = $"integration-ingestion-puuid-{Guid.NewGuid()}",
             RiotGameName = "Faded Sky",
             RiotTagLine = "EUW",
             Region = "euw1",
@@ -62,12 +66,13 @@ public sealed class MatchIngestionJobIntegrationTests(PostgresFixture fixture)
         }
         """;
 
-    private static HttpResponseMessage StandardResponder(HttpRequestMessage request, Action<string>? onMatchDetailRequested = null)
+    private static HttpResponseMessage StandardResponder(
+        HttpRequestMessage request, string[] matchIds, Action<string>? onMatchDetailRequested = null)
     {
         var path = request.RequestUri!.AbsolutePath;
         if (path.EndsWith("/ids"))
         {
-            return JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(MatchIds));
+            return JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(matchIds));
         }
 
         if (path.EndsWith("/timeline"))
@@ -75,7 +80,7 @@ public sealed class MatchIngestionJobIntegrationTests(PostgresFixture fixture)
             return JsonResponse(HttpStatusCode.OK, BuildTimelineJson());
         }
 
-        var requestedMatchId = MatchIds.Single(id => path.EndsWith(id));
+        var requestedMatchId = matchIds.Single(id => path.EndsWith(id));
         onMatchDetailRequested?.Invoke(requestedMatchId);
         return JsonResponse(HttpStatusCode.OK, BuildMatchJson(requestedMatchId));
     }
@@ -106,22 +111,23 @@ public sealed class MatchIngestionJobIntegrationTests(PostgresFixture fixture)
     public async Task IngestRecentMatchesAsync_SeededAccount_InsertsExactRowCount_AndIsIdempotentOnRerun()
     {
         var accountId = await SeedAccountAsync();
+        var matchIds = NewMatchIds();
 
         await using (var dbContext = fixture.CreateDbContext())
         {
-            var job = BuildJob(request => StandardResponder(request), dbContext);
+            var job = BuildJob(request => StandardResponder(request, matchIds), dbContext);
             var result = await job.IngestRecentMatchesAsync(accountId, count: 3);
             Assert.Equal(3, result.NewMatchesIngested);
         }
 
         await using (var dbContext = fixture.CreateDbContext())
         {
-            Assert.Equal(3, await dbContext.Matches.CountAsync());
+            Assert.Equal(3, await dbContext.Matches.CountAsync(m => matchIds.Contains(m.RiotMatchId)));
         }
 
         await using (var dbContext = fixture.CreateDbContext())
         {
-            var job = BuildJob(request => StandardResponder(request), dbContext);
+            var job = BuildJob(request => StandardResponder(request, matchIds), dbContext);
             var result = await job.IngestRecentMatchesAsync(accountId, count: 3);
             Assert.Equal(0, result.NewMatchesIngested);
             Assert.Equal(3, result.AlreadyIngested);
@@ -129,7 +135,7 @@ public sealed class MatchIngestionJobIntegrationTests(PostgresFixture fixture)
 
         await using (var dbContext = fixture.CreateDbContext())
         {
-            Assert.Equal(3, await dbContext.Matches.CountAsync());
+            Assert.Equal(3, await dbContext.Matches.CountAsync(m => matchIds.Contains(m.RiotMatchId)));
         }
     }
 
@@ -137,11 +143,12 @@ public sealed class MatchIngestionJobIntegrationTests(PostgresFixture fixture)
     public async Task IngestRecentMatchesAsync_CancelledAfterFirstMatch_LeavesNoPartialRowForTheSecondMatch()
     {
         var accountId = await SeedAccountAsync();
+        var matchIds = NewMatchIds();
         using var cts = new CancellationTokenSource();
 
-        HttpResponseMessage Responder(HttpRequestMessage request) => StandardResponder(request, onMatchDetailRequested: matchId =>
+        HttpResponseMessage Responder(HttpRequestMessage request) => StandardResponder(request, matchIds, onMatchDetailRequested: matchId =>
         {
-            if (matchId == MatchIds[1])
+            if (matchId == matchIds[1])
             {
                 cts.Cancel();
             }
@@ -154,9 +161,9 @@ public sealed class MatchIngestionJobIntegrationTests(PostgresFixture fixture)
             () => job.IngestRecentMatchesAsync(accountId, count: 3, cts.Token));
 
         await using var verifyDbContext = fixture.CreateDbContext();
-        var matches = await verifyDbContext.Matches.ToListAsync();
+        var matches = await verifyDbContext.Matches.Where(m => matchIds.Contains(m.RiotMatchId)).ToListAsync();
 
         Assert.Single(matches);
-        Assert.Equal(MatchIds[0], matches[0].RiotMatchId);
+        Assert.Equal(matchIds[0], matches[0].RiotMatchId);
     }
 }

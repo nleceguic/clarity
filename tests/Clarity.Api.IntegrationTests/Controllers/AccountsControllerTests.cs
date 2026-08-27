@@ -17,8 +17,6 @@ namespace Clarity.Api.IntegrationTests.Controllers;
 [Collection(PostgresCollection.Name)]
 public sealed class AccountsControllerTests(PostgresFixture fixture)
 {
-    private const string Puuid = "integration-test-puuid";
-
     private static AccountsController BuildController(
         Func<HttpRequestMessage, HttpResponseMessage> riotResponder,
         Persistence.ClarityDbContext dbContext,
@@ -57,17 +55,23 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         return player.Id;
     }
 
-    private static HttpResponseMessage RiotSuccessResponder(HttpRequestMessage request)
+    /// <summary>
+    /// Each test generates its own <paramref name="puuid"/> (rather than a shared constant) — the
+    /// shared Postgres container backing this whole test class persists rows across every test
+    /// method in the run, and <c>accounts.puuid</c> has a unique index, so a fixed value here would
+    /// make every test after the first one to successfully link an account collide with it.
+    /// </summary>
+    private static Func<HttpRequestMessage, HttpResponseMessage> RiotSuccessResponder(string puuid) => request =>
     {
         var path = request.RequestUri!.AbsolutePath;
         string json = path switch
         {
             var p when p.Contains("/riot/account/v1/accounts/by-riot-id/") =>
-                $$"""{"puuid":"{{Puuid}}","gameName":"Faded Sky","tagLine":"EUW"}""",
+                $$"""{"puuid":"{{puuid}}","gameName":"Faded Sky","tagLine":"EUW"}""",
             var p when p.Contains("/lol/summoner/v4/summoners/by-puuid/") =>
-                $$"""{"puuid":"{{Puuid}}","profileIconId":1,"revisionDate":1732300800000,"summonerLevel":250}""",
+                $$"""{"puuid":"{{puuid}}","profileIconId":1,"revisionDate":1732300800000,"summonerLevel":250}""",
             var p when p.Contains("/lol/league/v4/entries/by-puuid/") =>
-                $$"""[{"leagueId":"league-1","puuid":"{{Puuid}}","queueType":"RANKED_SOLO_5x5","tier":"GOLD","rank":"II","leaguePoints":42,"wins":50,"losses":45,"hotStreak":false,"veteran":false,"freshBlood":false,"inactive":false}]""",
+                $$"""[{"leagueId":"league-1","puuid":"{{puuid}}","queueType":"RANKED_SOLO_5x5","tier":"GOLD","rank":"II","leaguePoints":42,"wins":50,"losses":45,"hotStreak":false,"veteran":false,"freshBlood":false,"inactive":false}]""",
             _ => throw new InvalidOperationException($"Unexpected Riot API path: {path}"),
         };
 
@@ -75,20 +79,23 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         {
             Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json"),
         };
-    }
+    };
+
+    private static string UniquePuuid() => $"integration-test-{Guid.NewGuid()}";
 
     [Fact]
     public async Task Link_NewAccount_ReturnsOkWithAccountData()
     {
         var playerId = await CreatePlayerAsync();
+        var puuid = UniquePuuid();
         await using var dbContext = fixture.CreateDbContext();
-        var controller = BuildController(RiotSuccessResponder, dbContext, playerId);
+        var controller = BuildController(RiotSuccessResponder(puuid), dbContext, playerId);
 
         var result = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
 
         var okResult = Assert.IsType<OkObjectResult>(result);
         var response = Assert.IsType<LinkAccountResponse>(okResult.Value);
-        Assert.Equal(Puuid, response.Puuid);
+        Assert.Equal(puuid, response.Puuid);
         Assert.Equal(250, response.SummonerLevel);
         Assert.NotNull(response.CurrentRank);
         Assert.Equal("GOLD", response.CurrentRank.Tier);
@@ -99,17 +106,18 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     {
         var firstPlayerId = await CreatePlayerAsync();
         var secondPlayerId = await CreatePlayerAsync();
+        var puuid = UniquePuuid();
 
         await using (var firstDbContext = fixture.CreateDbContext())
         {
-            var firstController = BuildController(RiotSuccessResponder, firstDbContext, firstPlayerId);
+            var firstController = BuildController(RiotSuccessResponder(puuid), firstDbContext, firstPlayerId);
             var firstResult = await firstController.Link(
                 new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
             Assert.IsType<OkObjectResult>(firstResult);
         }
 
         await using var secondDbContext = fixture.CreateDbContext();
-        var secondController = BuildController(RiotSuccessResponder, secondDbContext, secondPlayerId);
+        var secondController = BuildController(RiotSuccessResponder(puuid), secondDbContext, secondPlayerId);
 
         var secondResult = await secondController.Link(
             new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
@@ -122,7 +130,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     public async Task Link_MissingPlayerIdHeader_ReturnsUnauthorized()
     {
         await using var dbContext = fixture.CreateDbContext();
-        var httpClient = new HttpClient(new FixtureHttpMessageHandler(RiotSuccessResponder));
+        var httpClient = new HttpClient(new FixtureHttpMessageHandler(RiotSuccessResponder(UniquePuuid())));
         var riotClient = new RiotApiClient(
             new SingleClientHttpClientFactory(httpClient),
             Options.Create(new RiotApiOptions { ApiKey = "test-key", PlatformRegion = "euw1", ContinentalRegion = "europe" }));
@@ -144,7 +152,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     {
         var playerId = await CreatePlayerAsync();
         await using var dbContext = fixture.CreateDbContext();
-        var controller = BuildController(RiotSuccessResponder, dbContext, playerId);
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId);
 
         var result = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "na1"), CancellationToken.None);
 
@@ -158,7 +166,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         var playerId = await CreatePlayerAsync();
         await using var dbContext = fixture.CreateDbContext();
         var stubJob = new Fakes.StubMatchIngestionJob(new MatchIngestionResult(10, 3, 7, 2, 1));
-        var controller = BuildController(RiotSuccessResponder, dbContext, playerId, stubJob);
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, stubJob);
 
         var linkResult = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
         var accountId = Assert.IsType<LinkAccountResponse>(Assert.IsType<OkObjectResult>(linkResult).Value).AccountId;
@@ -177,7 +185,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     {
         var playerId = await CreatePlayerAsync();
         await using var dbContext = fixture.CreateDbContext();
-        var controller = BuildController(RiotSuccessResponder, dbContext, playerId);
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId);
 
         var result = await controller.Ingest(Guid.CreateVersion7(), count: null, CancellationToken.None);
 
@@ -192,12 +200,12 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         var otherPlayerId = await CreatePlayerAsync();
 
         await using var linkDbContext = fixture.CreateDbContext();
-        var linkController = BuildController(RiotSuccessResponder, linkDbContext, ownerPlayerId);
+        var linkController = BuildController(RiotSuccessResponder(UniquePuuid()), linkDbContext, ownerPlayerId);
         var linkResult = await linkController.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
         var accountId = Assert.IsType<LinkAccountResponse>(Assert.IsType<OkObjectResult>(linkResult).Value).AccountId;
 
         await using var dbContext = fixture.CreateDbContext();
-        var controller = BuildController(RiotSuccessResponder, dbContext, otherPlayerId);
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, otherPlayerId);
 
         var result = await controller.Ingest(accountId, count: null, CancellationToken.None);
 
@@ -209,7 +217,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     public async Task Ingest_MissingPlayerIdHeader_ReturnsUnauthorized()
     {
         await using var dbContext = fixture.CreateDbContext();
-        var controller = BuildController(RiotSuccessResponder, dbContext, Guid.CreateVersion7());
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, Guid.CreateVersion7());
         TestAuthentication.ClearCallerPlayerId(controller.HttpContext);
 
         var result = await controller.Ingest(Guid.CreateVersion7(), count: null, CancellationToken.None);
