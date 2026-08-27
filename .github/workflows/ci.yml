@@ -28,8 +28,11 @@ jobs:
       # ubuntu-latest runners have Docker preinstalled and the daemon socket available to this
       # step by default, so the Testcontainers-based integration tests from Phase 2 (PostgresFixture)
       # run for real here — they are not skipped, and this job fails if they fail.
+      #
+      # Clarity.AiCoach.Evals is excluded — it's the slow, LLM-token-costing golden-dataset sweep
+      # (Phase 19: moved to nightly.yml, on a schedule + workflow_dispatch, not on every push).
       - name: Test
-        run: dotnet test Clarity.sln --no-build --configuration Release
+        run: dotnet test Clarity.sln --no-build --configuration Release --filter "FullyQualifiedName!~Clarity.AiCoach.Evals"
 
       - name: Verify formatting
         run: dotnet format --verify-no-changes
@@ -63,6 +66,10 @@ jobs:
       - name: Lint
         working-directory: frontend
         run: npm run lint
+
+      - name: Typecheck
+        working-directory: frontend
+        run: npx tsc --noEmit
 
       - name: Unit/component tests
         working-directory: frontend
