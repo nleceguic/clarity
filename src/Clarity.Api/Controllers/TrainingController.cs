@@ -18,7 +18,7 @@ public sealed class TrainingController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var goals = await trainingGoalRepository.GetByPlayerIdAsync(playerId, cancellationToken);
@@ -37,7 +37,7 @@ public sealed class TrainingController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var rule = await preventionRuleRepository.GetByIdAsync(request.PreventionRuleId, cancellationToken);

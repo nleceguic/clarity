@@ -14,7 +14,7 @@ public sealed class CoachController(ICoachService coachService) : ClarityControl
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         if (string.IsNullOrWhiteSpace(request.Question))

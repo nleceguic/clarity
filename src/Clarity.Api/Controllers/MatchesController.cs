@@ -24,7 +24,7 @@ public sealed class MatchesController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var records = await matchRepository.GetByPlayerIdAsync(playerId, cancellationToken);
@@ -42,7 +42,7 @@ public sealed class MatchesController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var (match, participant) = await ResolveOwnedMatchAsync(id, playerId, cancellationToken);
@@ -66,7 +66,7 @@ public sealed class MatchesController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var (match, participant) = await ResolveOwnedMatchAsync(id, playerId, cancellationToken);
@@ -109,7 +109,7 @@ public sealed class MatchesController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var (match, participant) = await ResolveOwnedMatchAsync(id, playerId, cancellationToken);
@@ -133,7 +133,7 @@ public sealed class MatchesController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var (match, participant) = await ResolveOwnedMatchAsync(id, playerId, cancellationToken);

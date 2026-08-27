@@ -23,7 +23,7 @@ public sealed class PlayerController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var profile = await playerProfileRepository.GetByPlayerIdAsync(playerId, cancellationToken);
@@ -45,7 +45,7 @@ public sealed class PlayerController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var playerProfileId = await patternRepository.GetPlayerProfileIdAsync(playerId, cancellationToken);
@@ -88,7 +88,7 @@ public sealed class PlayerController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var strengthRecords = await patternRepository.GetStrengthRecordsForPlayerAsync(playerId, cancellationToken);
@@ -123,7 +123,7 @@ public sealed class PlayerController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var goals = await trainingGoalRepository.GetByPlayerIdAsync(playerId, cancellationToken);

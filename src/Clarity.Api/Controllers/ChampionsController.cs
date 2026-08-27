@@ -23,7 +23,7 @@ public sealed class ChampionsController(
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var playerProfileId = await patternRepository.GetPlayerProfileIdAsync(playerId, cancellationToken);

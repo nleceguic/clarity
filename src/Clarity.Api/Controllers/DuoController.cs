@@ -13,7 +13,7 @@ public sealed class DuoController : ClarityControllerBase
     {
         if (!TryGetCallerPlayerId(out _))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         return StatusCode(StatusCodes.Status501NotImplemented, new NotImplementedResponse(

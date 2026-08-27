@@ -12,7 +12,7 @@ public sealed class AnalysisController(IPlayerAnalysisRunner analysisRunner, IAn
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var response = await analysisRunner.RunAsync(playerId, cancellationToken);
@@ -24,7 +24,7 @@ public sealed class AnalysisController(IPlayerAnalysisRunner analysisRunner, IAn
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var record = analysisRunStore.Get(id);

@@ -19,12 +19,9 @@ public sealed class AccountsController(
     [HttpPost("{id:guid}/ingest")]
     public async Task<IActionResult> Ingest(Guid id, [FromQuery] int? count, CancellationToken cancellationToken)
     {
-        // Placeholder auth (see ClarityControllerBase) — this endpoint predates that shared base
-        // only by file history; the Link endpoint below keeps its own Phase 5 inline check (and
-        // Phase 5 response shape) so its existing tests keep passing unchanged.
         if (!TryGetCallerPlayerId(out var callerPlayerId))
         {
-            return UnauthorizedPlaceholder();
+            return Unauthenticated();
         }
 
         var account = await accountRepository.GetByIdAsync(id, cancellationToken);
@@ -48,15 +45,9 @@ public sealed class AccountsController(
     [HttpPost("link")]
     public async Task<IActionResult> Link([FromBody] LinkAccountRequest request, CancellationToken cancellationToken)
     {
-        // PLACEHOLDER AUTH — reads a required X-Player-Id header instead of validating a real
-        // credential. This is NOT production-safe: anyone can claim to be any player by setting
-        // this header themselves. It exists only to make REQ-DATA-001 testable end-to-end before
-        // real auth exists. Replaced by JWT-based authentication in Phase 18 — every caller of
-        // this endpoint must be revisited then.
-        if (!Request.Headers.TryGetValue("X-Player-Id", out var header) ||
-            !Guid.TryParse(header, out var playerId))
+        if (!TryGetCallerPlayerId(out var playerId))
         {
-            return Unauthorized(new { message = "X-Player-Id header is required (placeholder auth, Phase 18 replaces this)." });
+            return Unauthenticated();
         }
 
         if (string.IsNullOrWhiteSpace(request.GameName) ||
