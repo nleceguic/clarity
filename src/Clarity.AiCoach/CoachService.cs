@@ -2,6 +2,7 @@
 using Clarity.AiCoach.Anthropic;
 using Clarity.AiCoach.Context;
 using Clarity.AiCoach.Guardrails;
+using Clarity.AiCoach.Observability;
 using Clarity.Domain.Entities;
 using Clarity.Persistence.Repositories;
 
@@ -41,6 +42,7 @@ public sealed class CoachService(
                     if (verification.IsValid)
                     {
                         await RecordInteractionAsync(playerId, question, success.Text, verification.CitedIds, guardrailFallbackUsed: false, cancellationToken);
+                        CoachMetrics.Answers.Add(1, new KeyValuePair<string, object?>("outcome", "answered"));
                         return new CoachAnswerResult.Answered(success.Text, verification.CitedIds, GuardrailFallbackUsed: false);
                     }
 
@@ -48,18 +50,21 @@ public sealed class CoachService(
                     {
                         await RecordInteractionAsync(
                             playerId, question, SystemPromptTemplates.CannotDetermineSentence, [], guardrailFallbackUsed: true, cancellationToken);
+                        CoachMetrics.Answers.Add(1, new KeyValuePair<string, object?>("outcome", "guardrail_fallback"));
                         return new CoachAnswerResult.Answered(SystemPromptTemplates.CannotDetermineSentence, [], GuardrailFallbackUsed: true);
                     }
 
                     continue; // one more attempt, with the strict prompt
 
                 case AnthropicResult.RateLimited rateLimited:
+                    CoachMetrics.Answers.Add(1, new KeyValuePair<string, object?>("outcome", "provider_unavailable"));
                     return new CoachAnswerResult.ProviderUnavailable(
                         rateLimited.RetryAfter is { } retryAfter
                             ? $"The AI provider is rate-limited; retry after {retryAfter.TotalSeconds:0}s."
                             : "The AI provider is rate-limited.");
 
                 case AnthropicResult.Unavailable unavailable:
+                    CoachMetrics.Answers.Add(1, new KeyValuePair<string, object?>("outcome", "provider_unavailable"));
                     return new CoachAnswerResult.ProviderUnavailable(unavailable.Reason);
 
                 default:

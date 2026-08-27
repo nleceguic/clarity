@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.IdentityModel.Tokens;
+using OpenTelemetry.Metrics;
 using Serilog;
 using System.Text.Json;
 
@@ -207,6 +208,16 @@ builder.Services.AddAnthropicClient(options =>
 });
 builder.Services.AddAiCoach();
 
+// Metrics: System.Diagnostics.Metrics instruments (see each *.Observability.*Metrics class) plus
+// ASP.NET Core/Kestrel/HttpClient's own built-in meters, exported as OpenMetrics/Prometheus text
+// via /metrics — no collector, no external service, just an in-process endpoint a future lightweight
+// scraper (or curl) can read. Deliberately not a full Prometheus/Grafana deployment (Spec's scale
+// doesn't justify that operational overhead).
+builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics
+    .AddMeter("Microsoft.AspNetCore.Hosting", "Microsoft.AspNetCore.Server.Kestrel", "System.Net.Http")
+    .AddMeter("Clarity.Ingestion", "Clarity.AiCoach")
+    .AddPrometheusExporter());
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -250,6 +261,8 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
     Predicate = check => check.Tags.Contains("ready"),
     ResponseWriter = WriteHealthCheckResponseAsync,
 }).DisableRateLimiting();
+
+app.MapPrometheusScrapingEndpoint("/metrics").DisableRateLimiting();
 
 app.MapControllers();
 

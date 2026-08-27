@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Diagnostics;
+using System.Text.Json;
 using Clarity.Analysis.Decisions;
 using Clarity.Analysis.Errors;
 using Clarity.Analysis.GameState;
@@ -13,6 +14,7 @@ using Clarity.Domain.Entities;
 using Clarity.Persistence;
 using Clarity.Persistence.Entities;
 using Clarity.Persistence.Repositories;
+using Clarity.Worker.Analysis.Observability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
@@ -75,6 +77,7 @@ public sealed class AnalysisPipelineOrchestrator(
             return false;
         }
 
+        var reconstructStopwatch = Stopwatch.StartNew();
         var reconstructed = reconstructor.Reconstruct(raw.RawTimelineJson, raw.RawMatchJson);
 
         var entity = new ReconstructedTimeline
@@ -87,16 +90,25 @@ public sealed class AnalysisPipelineOrchestrator(
         };
 
         await reconstructedTimelineRepository.UpsertAsync(entity, cancellationToken);
+        RecordStageDuration("reconstruct", reconstructStopwatch);
 
         logger.LogInformation(
             "Reconstructed timeline for match {MatchId}: {SeriesCount} participant series, {EventCount} events.",
             matchId, reconstructed.ParticipantFrameSeries.Count, reconstructed.Events.Count);
 
+        var knowledgeStopwatch = Stopwatch.StartNew();
         await DeriveAndPersistKnowledgeAsync(matchId, reconstructed, cancellationToken);
+        RecordStageDuration("knowledge", knowledgeStopwatch);
+
+        var decisionsStopwatch = Stopwatch.StartNew();
         await DetectScoreAndPersistDecisionsAsync(matchId, reconstructed, cancellationToken);
+        RecordStageDuration("decisions", decisionsStopwatch);
 
         return true;
     }
+
+    private static void RecordStageDuration(string stage, Stopwatch stopwatch) =>
+        AnalysisMetrics.StageDurationMs.Record(stopwatch.Elapsed.TotalMilliseconds, new KeyValuePair<string, object?>("stage", stage));
 
     /// <summary>
     /// Player Knowledge Engine step (Spec §13), run for whichever of the match's ten participants
@@ -277,16 +289,24 @@ public sealed class AnalysisPipelineOrchestrator(
     /// </summary>
     public async Task RecomputePatternsForAllPlayersAsync(CancellationToken cancellationToken = default)
     {
-        var playerIds = await patternRepository.GetPlayerIdsWithProfileAsync(cancellationToken);
-        if (playerIds.Count == 0)
+        var stopwatch = Stopwatch.StartNew();
+        try
         {
-            logger.LogInformation("No players have a PlayerProfile yet — skipping pattern recomputation.");
-            return;
-        }
+            var playerIds = await patternRepository.GetPlayerIdsWithProfileAsync(cancellationToken);
+            if (playerIds.Count == 0)
+            {
+                logger.LogInformation("No players have a PlayerProfile yet — skipping pattern recomputation.");
+                return;
+            }
 
-        foreach (var playerId in playerIds)
+            foreach (var playerId in playerIds)
+            {
+                await RecomputePatternsForPlayerAsync(playerId, cancellationToken);
+            }
+        }
+        finally
         {
-            await RecomputePatternsForPlayerAsync(playerId, cancellationToken);
+            RecordStageDuration("patterns", stopwatch);
         }
     }
 

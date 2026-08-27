@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using Clarity.Domain.Entities;
+using Clarity.Ingestion.Observability;
 using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
 using Clarity.Ingestion.RiotApi.Json;
@@ -19,6 +20,29 @@ public sealed class MatchIngestionJob(
 {
     public async Task<MatchIngestionResult> IngestRecentMatchesAsync(
         Guid accountId, int count = 20, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await IngestRecentMatchesCoreAsync(accountId, count, cancellationToken);
+            IngestionMetrics.JobsCompleted.Add(1, new KeyValuePair<string, object?>("outcome", "success"));
+            return result;
+        }
+        catch (Exception) when (LogFailureMetric())
+        {
+            // Unreachable — LogFailureMetric() always returns false, this filter exists only for
+            // its side effect (recording the metric) before the exception continues to propagate.
+            throw;
+        }
+    }
+
+    private static bool LogFailureMetric()
+    {
+        IngestionMetrics.JobsCompleted.Add(1, new KeyValuePair<string, object?>("outcome", "failure"));
+        return false;
+    }
+
+    private async Task<MatchIngestionResult> IngestRecentMatchesCoreAsync(
+        Guid accountId, int count, CancellationToken cancellationToken)
     {
         var account = await accountRepository.GetByIdAsync(accountId, cancellationToken)
             ?? throw new MatchIngestionException($"No account found with id '{accountId}'.");

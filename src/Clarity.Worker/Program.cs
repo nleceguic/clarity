@@ -18,6 +18,7 @@ using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using OpenTelemetry.Metrics;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -104,6 +105,11 @@ builder.Services.AddScoped<IAnalysisPipelineOrchestrator, AnalysisPipelineOrches
 // a dependency being down already surfaces as failed-job logs/metrics instead.
 builder.Services.AddHealthChecks();
 
+builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics
+    .AddMeter("Microsoft.AspNetCore.Hosting", "Microsoft.AspNetCore.Server.Kestrel", "System.Net.Http")
+    .AddMeter("Clarity.Ingestion", "Clarity.Analysis")
+    .AddPrometheusExporter());
+
 builder.Services.AddHangfire(config => config
     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
     .UseSimpleAssemblyNameTypeSerializer()
@@ -119,6 +125,7 @@ var app = builder.Build();
 // is still deliberately not mapped — see the Phase 6 completion summary; AddHangfireServer() is
 // fully functional without it, job execution shows up in the logs.
 app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions { Predicate = _ => false });
+app.MapPrometheusScrapingEndpoint("/metrics");
 
 var ingestionCron = app.Services.GetRequiredService<IConfiguration>()["Ingestion:CronExpression"] ?? Cron.Hourly();
 RecurringJob.AddOrUpdate<RecurringIngestionScheduler>(
