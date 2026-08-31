@@ -271,6 +271,8 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 
 export const api = {
   getPlayerProfile: () => apiFetch<PlayerProfileResponse>("/api/v1/player/profile"),
+  setPreferredLocale: (locale: "en" | "es") =>
+    apiFetch<void>("/api/v1/player/locale", { method: "PUT", body: JSON.stringify({ locale }) }),
   getPatterns: () => apiFetch<PatternsResponse>("/api/v1/player/patterns"),
   getStrengths: () => apiFetch<StrengthsResponse>("/api/v1/player/strengths"),
   getTrainingCurrent: () => apiFetch<TrainingGoalResponse[]>("/api/v1/training/current"),
