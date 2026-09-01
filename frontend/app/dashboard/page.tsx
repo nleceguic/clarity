@@ -7,6 +7,7 @@ import { InsufficientDataNotice } from "@/components/dashboard/InsufficientDataN
 import { AccountLinkForm } from "@/components/dashboard/AccountLinkForm";
 import { LinkedAccountBar } from "@/components/dashboard/LinkedAccountBar";
 import { MatchCard } from "@/components/dashboard/MatchCard";
+import { TaxonomyIcon } from "@/components/training/TaxonomyIcon";
 import { formatPercent } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { TAXONOMY_LABELS, TREND_LABELS, localize } from "@/lib/i18n/translations";
@@ -55,9 +56,6 @@ export default function DashboardPage() {
           value={profile.data.isAvailable && profile.data.winRate !== null ? formatPercent(profile.data.winRate) : null}
           unavailableReason={profile.data.unavailableReason ?? undefined}
         />
-        {/* No backend aggregate exists for this yet — see plan's research notes. Disclosed to the
-            product owner rather than fabricated client-side or silently dropped. */}
-        <StatCard label={t("dashboard.decisionQuality")} value={null} unavailableReason={t("dashboard.decisionQualityUnavailable")} />
         <StatCard
           label={t("dashboard.topStrength")}
           value={topStrength?.category ?? null}
@@ -67,11 +65,17 @@ export default function DashboardPage() {
           label={t("dashboard.topWeakness")}
           value={topPattern ? localize(TAXONOMY_LABELS, locale, topPattern.taxonomyCode) : null}
           unavailableReason={t("dashboard.topWeaknessUnavailable")}
+          icon={topPattern ? <TaxonomyIcon taxonomyCode={topPattern.taxonomyCode} /> : undefined}
         />
         <StatCard
           label={t("dashboard.currentFocus")}
           value={currentFocus?.targetMetricDescription ?? null}
           unavailableReason={t("dashboard.currentFocusUnavailable")}
+          icon={
+            currentFocus?.currentPatternSnapshot?.taxonomyCode ? (
+              <TaxonomyIcon taxonomyCode={currentFocus.currentPatternSnapshot.taxonomyCode} />
+            ) : undefined
+          }
         />
         <StatCard
           label={t("dashboard.mostImproved")}
@@ -79,6 +83,11 @@ export default function DashboardPage() {
             currentFocus?.currentPatternSnapshot?.trend === "Decreasing" ? currentFocus.targetMetricDescription : null
           }
           unavailableReason={t("dashboard.mostImprovedUnavailable")}
+          icon={
+            currentFocus?.currentPatternSnapshot?.trend === "Decreasing" && currentFocus.currentPatternSnapshot.taxonomyCode ? (
+              <TaxonomyIcon taxonomyCode={currentFocus.currentPatternSnapshot.taxonomyCode} />
+            ) : undefined
+          }
         />
       </div>
 
