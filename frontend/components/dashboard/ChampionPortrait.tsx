@@ -29,18 +29,20 @@ export function ChampionPortrait({ championId, championName, size = 40 }: Champi
     );
   }
 
-  // eslint-disable-next-line @next/next/no-img-element -- external CDN host (ddragon.leagueoflegends.com)
-  // not configured in next.config.ts; see this plan's Global Constraints for why next/image is out of
-  // scope here.
   return (
-    <img
-      src={url}
-      alt={championName}
-      width={size}
-      height={size}
-      style={style}
-      className="shrink-0 rounded-full object-cover"
-      onError={() => setFailed(true)}
-    />
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- external CDN host (ddragon.leagueoflegends.com)
+         not configured in next.config.ts; see this plan's Global Constraints for why next/image is out of
+         scope here. */}
+      <img
+        src={url}
+        alt={championName}
+        width={size}
+        height={size}
+        style={style}
+        className="shrink-0 rounded-full object-cover"
+        onError={() => setFailed(true)}
+      />
+    </>
   );
 }
