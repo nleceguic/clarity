@@ -107,18 +107,27 @@ export default function DashboardPage() {
       )}
       {hasNoPatterns && <p className="text-sm text-primary-blue/60">{t("dashboard.noPatterns")}</p>}
       {topPattern && (
-        <div className="rounded-lg border border-primary-blue/10 bg-surface p-4">
+        <section className="space-y-2">
           <h2 className="text-sm font-medium text-primary-blue">{t("dashboard.recurringPattern")}</h2>
-          <p className="mt-1 text-navy">
-            {t("dashboard.patternSummary", {
-              code: localize(TAXONOMY_LABELS, locale, topPattern.taxonomyCode),
-              occurrences: topPattern.occurrences,
-              gamesAffected: topPattern.gamesAffected,
-              gamesSampled: topPattern.gamesSampled,
-              trend: localize(TREND_LABELS, locale, topPattern.trend),
-            })}
-          </p>
-        </div>
+          <div className="space-y-2 rounded-lg border border-primary-blue/10 bg-surface p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <TaxonomyIcon taxonomyCode={topPattern.taxonomyCode} />
+                <span className="font-medium text-navy">{localize(TAXONOMY_LABELS, locale, topPattern.taxonomyCode)}</span>
+              </div>
+              <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-primary-blue/70">
+                {t("training.frequencyChip", { occurrences: topPattern.occurrences, gamesSampled: topPattern.gamesSampled })}
+              </span>
+            </div>
+            <p className="text-sm text-navy">
+              {t("dashboard.recurringPatternBody", {
+                gamesAffected: topPattern.gamesAffected,
+                gamesSampled: topPattern.gamesSampled,
+                trend: localize(TREND_LABELS, locale, topPattern.trend),
+              })}
+            </p>
+          </div>
+        </section>
       )}
 
       <section className="space-y-2">
