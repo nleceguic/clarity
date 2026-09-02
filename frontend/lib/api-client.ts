@@ -99,6 +99,7 @@ export interface MatchSummaryResponse {
   durationSeconds: number;
   queueId: number;
   championId: number;
+  championName: string;
   role: string;
   win: boolean;
 }
@@ -112,6 +113,7 @@ export interface MatchDetailResponse {
   queueId: number;
   participantId: string;
   championId: number;
+  championName: string;
   teamId: number;
   role: string;
   win: boolean;
@@ -220,6 +222,44 @@ export interface ChampionRecommendationResponse {
   generatedAtUtc: string;
 }
 
+// ---- GET/POST /api/v1/accounts, POST /api/v1/accounts/{id}/ingest — Clarity.Contracts/Accounts/*.cs ----
+export interface CurrentRankResponse {
+  tier: string;
+  division: string;
+  leaguePoints: number;
+}
+
+export interface AccountSummaryResponse {
+  accountId: string;
+  riotGameName: string;
+  riotTagLine: string;
+  region: string;
+  summonerLevel: number;
+  currentRank: CurrentRankResponse | null;
+}
+
+export interface LinkAccountRequest {
+  gameName: string;
+  tagLine: string;
+  region: string;
+}
+
+export interface LinkAccountResponse {
+  accountId: string;
+  puuid: string;
+  summonerLevel: number;
+  currentRank: CurrentRankResponse | null;
+}
+
+export interface IngestMatchesResponse {
+  candidateMatchIds: number;
+  newMatchesIngested: number;
+  alreadyIngested: number;
+  skippedNonRanked: number;
+  skippedNotFound: number;
+  matchesAnalyzed: number;
+}
+
 /** Thrown by `apiFetch` for any non-2xx response so callers/SWR can distinguish "no data" from "request failed". */
 export class ApiError extends Error {
   constructor(
@@ -231,12 +271,23 @@ export class ApiError extends Error {
   }
 }
 
+/** Plain module, not a component — reads the same localStorage key LocaleContext writes to, rather than requiring every apiFetch call site to thread a locale through. */
+function currentLocale(): string {
+  try {
+    const stored = window.localStorage.getItem("clarity.locale");
+    return stored === "es" ? "es" : "en";
+  } catch {
+    return "en";
+  }
+}
+
 async function doFetch(path: string, init: RequestInit | undefined, accessToken: string | null): Promise<Response> {
   return fetch(path, {
     ...init,
     headers: {
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
+      "X-Locale": currentLocale(),
       ...init?.headers,
     },
   });
@@ -263,9 +314,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
         window.location.assign("/login");
       }
     }
-    throw new ApiError(response.status, `${init?.method ?? "GET"} ${path} failed with ${response.status}`);
+    const body = await response.clone().json().catch(() => null);
+    const backendMessage = body && typeof body === "object" && "message" in body ? String((body as { message: unknown }).message) : null;
+    throw new ApiError(response.status, backendMessage ?? `${init?.method ?? "GET"} ${path} failed with ${response.status}`);
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
 }
 
@@ -284,4 +340,9 @@ export const api = {
   getDecisions: (id: string) => apiFetch<DecisionPointResponse[]>(`/api/v1/matches/${id}/decisions`),
   getInsights: (id: string) => apiFetch<InsightResponse[]>(`/api/v1/matches/${id}/insights`),
   getChampionRecommendations: () => apiFetch<ChampionRecommendationResponse[]>("/api/v1/champions/recommendations"),
+  getAccounts: () => apiFetch<AccountSummaryResponse[]>("/api/v1/accounts"),
+  linkAccount: (request: LinkAccountRequest) =>
+    apiFetch<LinkAccountResponse>("/api/v1/accounts/link", { method: "POST", body: JSON.stringify(request) }),
+  ingestAccount: (accountId: string) =>
+    apiFetch<IngestMatchesResponse>(`/api/v1/accounts/${accountId}/ingest`, { method: "POST" }),
 };

@@ -2,8 +2,8 @@ export function formatPercent(value: number): string {
   return `${(value * 100).toFixed(0)}%`;
 }
 
-export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+export function formatDate(iso: string, locale?: string): string {
+  return new Date(iso).toLocaleDateString(locale === "es" ? "es-ES" : "en-US", { year: "numeric", month: "short", day: "numeric" });
 }
 
 export function formatMmSs(timestampMs: number): string {
