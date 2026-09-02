@@ -43,14 +43,23 @@ public static class PlayerStyleProfile
         DecisionPointType.Counterjungle,
     };
 
-    /// <summary>Expected aggressive plays per game for a player at the top of the aggression scale — the normalizer <see cref="AggressionScore"/> divides by. A tunable heuristic constant, not derived from data.</summary>
-    public const decimal AggressionPlaysPerGameForMaxScore = 6.0m;
+    /// <summary>
+    /// Expected aggressive plays per game for a player at the top of the aggression scale — the
+    /// normalizer <see cref="AggressionScore"/> divides by. A tunable heuristic constant, not derived
+    /// from data — but the original v0 guess (6.0) turned out to sit well below the Decision Engine's
+    /// real observed output (a genuinely active jungler produces ~7 aggressive-type decision points
+    /// per game against these production taxonomy weights), saturating this dimension to exactly 1.0
+    /// for essentially every real player and collapsing FitScoreEngine's Aggression/TeamDependency
+    /// terms to the same constant for every champion. Raised so a real, active player's score has
+    /// headroom below the ceiling again.
+    /// </summary>
+    public const decimal AggressionPlaysPerGameForMaxScore = 10.0m;
 
-    /// <summary>Expected skirmish/teamfight decision points per game for a player at the top of the participation scale.</summary>
-    public const decimal SkirmishPlaysPerGameForMaxScore = 3.0m;
+    /// <summary>Expected skirmish/teamfight decision points per game for a player at the top of the participation scale — same recalibration and reasoning as <see cref="AggressionPlaysPerGameForMaxScore"/>.</summary>
+    public const decimal SkirmishPlaysPerGameForMaxScore = 10.0m;
 
-    /// <summary>Expected high-risk decision points per game for a player at the top of the risk-tolerance-from-frequency half of the formula.</summary>
-    public const decimal HighRiskPlaysPerGameForMaxScore = 2.0m;
+    /// <summary>Expected high-risk decision points per game for a player at the top of the risk-tolerance-from-frequency half of the formula — same recalibration and reasoning as <see cref="AggressionPlaysPerGameForMaxScore"/>.</summary>
+    public const decimal HighRiskPlaysPerGameForMaxScore = 6.0m;
 
     /// <summary>Weight given to high-risk-play frequency in <see cref="StyleProfileResult.RiskTolerance"/>; the remainder goes to how far below 1.0 the player's average observable-success score runs (Spec §18.1b: risk tolerance is about willingly taking lower-probability plays, not just playing "aggressive" decision types).</summary>
     public const decimal RiskToleranceFrequencyWeight = 0.5m;

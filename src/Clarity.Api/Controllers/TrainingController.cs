@@ -78,12 +78,12 @@ public sealed class TrainingController(
         return CreatedAtAction(nameof(GetCurrent), null, response);
     }
 
-    /// <summary><see cref="Clarity.Analysis.Prevention.PreventionRuleGenerator"/>'s templates (Spec §17.2) end with a "Goal: ..." line — used as the structured target-metric description when present, falling back to the full rule text otherwise.</summary>
+    /// <summary><see cref="Clarity.Analysis.Prevention.PreventionRuleGenerator"/>'s templates (Spec §17.2) end with a "Goal: ..." line ("Objetivo: ..." in the Spanish templates) — used as the structured target-metric description when present, falling back to the full rule text otherwise.</summary>
     private static (string Description, string TargetMetricDescription) SplitRuleDescription(string ruleDescription)
     {
         var goalLine = ruleDescription
             .Split('\n')
-            .LastOrDefault(line => line.StartsWith("Goal:", StringComparison.Ordinal));
+            .LastOrDefault(line => line.StartsWith("Goal:", StringComparison.Ordinal) || line.StartsWith("Objetivo:", StringComparison.Ordinal));
 
         return (ruleDescription, goalLine ?? ruleDescription);
     }

@@ -60,14 +60,16 @@ public sealed class PlayerStyleProfileTests
 
         var result = PlayerStyleProfile.Compute(points, gamesSampled: 5, PerformanceProfileWithPhaseRates(100m, 150m));
 
-        // Aggressive: Gank(3) + Countergank(2) + Invade(1) + Dive(1) = 7; normalizer = 5*6 = 30
-        Assert.Equal(7m / 30m, result.AggressionScore, 10);
+        // Aggressive: Gank(3) + Countergank(2) + Invade(1) + Dive(1) = 7; normalizer = 5*AggressionPlaysPerGameForMaxScore
+        Assert.Equal(7m / (5m * PlayerStyleProfile.AggressionPlaysPerGameForMaxScore), result.AggressionScore, 10);
 
-        // Skirmish: Countergank(2) + Dive(1) + ObjectiveContest(1) = 4; normalizer = 5*3 = 15
-        Assert.Equal(4m / 15m, result.SkirmishTeamfightParticipationScore, 10);
+        // Skirmish: Countergank(2) + Dive(1) + ObjectiveContest(1) = 4; normalizer = 5*SkirmishPlaysPerGameForMaxScore
+        Assert.Equal(4m / (5m * PlayerStyleProfile.SkirmishPlaysPerGameForMaxScore), result.SkirmishTeamfightParticipationScore, 10);
 
-        // High-risk: Invade(1) + Dive(1) = 2; normalizer = 5*2 = 10; observable score 0.75 everywhere -> low-score component 0.25
-        Assert.Equal((0.5m * (2m / 10m)) + (0.5m * 0.25m), result.RiskTolerance, 10);
+        // High-risk: Invade(1) + Dive(1) = 2; normalizer = 5*HighRiskPlaysPerGameForMaxScore; observable score 0.75 everywhere -> low-score component 0.25
+        Assert.Equal(
+            (0.5m * (2m / (5m * PlayerStyleProfile.HighRiskPlaysPerGameForMaxScore))) + (0.5m * 0.25m),
+            result.RiskTolerance, 10);
 
         Assert.Equal(3m / 5m, result.GankFrequencyPerGame);
         Assert.Equal((1.0m + 0.8m + 0.6m) / 3m, result.GankQualityScore, 10);

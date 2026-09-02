@@ -1,4 +1,5 @@
 ﻿using Clarity.AiCoach;
+using Clarity.Api.Localization;
 using Clarity.Contracts.Coach;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,12 +18,13 @@ public sealed class CoachController(ICoachService coachService) : ClarityControl
             return Unauthenticated();
         }
 
+        var locale = GetLocale();
         if (string.IsNullOrWhiteSpace(request.Question))
         {
-            return BadRequest(new { message = "question is required." });
+            return BadRequest(new { message = Messages.QuestionRequired(locale) });
         }
 
-        var result = await coachService.AskAsync(playerId, request.Question, request.MatchId, cancellationToken);
+        var result = await coachService.AskAsync(playerId, request.Question, request.MatchId, locale, cancellationToken);
 
         return result switch
         {

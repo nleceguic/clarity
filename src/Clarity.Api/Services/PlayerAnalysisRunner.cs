@@ -2,6 +2,7 @@
 using Clarity.Analysis.Patterns.Models;
 using Clarity.Analysis.Prevention;
 using Clarity.Analysis.Prevention.Models;
+using Clarity.Api.Localization;
 using Clarity.Contracts.Analysis;
 using Clarity.Domain.Entities;
 using Clarity.Domain.Enums;
@@ -20,7 +21,7 @@ public interface IPlayerAnalysisRunner
     /// A small, deliberate duplication versus referencing Clarity.Worker directly, which this phase's
     /// constraints don't authorize touching (and which is a separate deployable in any case).
     /// </summary>
-    Task<AnalysisRunResponse> RunAsync(Guid playerId, CancellationToken cancellationToken = default);
+    Task<AnalysisRunResponse> RunAsync(Guid playerId, string locale = "en", CancellationToken cancellationToken = default);
 }
 
 public sealed class PlayerAnalysisRunner(
@@ -33,14 +34,14 @@ public sealed class PlayerAnalysisRunner(
 {
     public static readonly EngineVersion CurrentEngineVersion = new(1, 0, 0);
 
-    public async Task<AnalysisRunResponse> RunAsync(Guid playerId, CancellationToken cancellationToken = default)
+    public async Task<AnalysisRunResponse> RunAsync(Guid playerId, string locale = "en", CancellationToken cancellationToken = default)
     {
         var computedAtUtc = DateTimeOffset.UtcNow;
 
         var playerProfileId = await patternRepository.GetPlayerProfileIdAsync(playerId, cancellationToken);
         if (playerProfileId is null)
         {
-            return Unavailable("No player profile exists yet — not enough analyzed matches to build one.", computedAtUtc);
+            return Unavailable(Messages.NoPlayerProfile(locale), computedAtUtc);
         }
 
         var errorRecords = await patternRepository.GetErrorRecordsForPlayerAsync(playerId, cancellationToken);
@@ -63,7 +64,7 @@ public sealed class PlayerAnalysisRunner(
         if (result is InsufficientDataResult insufficient)
         {
             return Unavailable(
-                $"Only {insufficient.GamesSampled} analyzed matches — {insufficient.MinimumRequired} required.", computedAtUtc);
+                Messages.InsufficientAnalyzedMatches(locale, insufficient.GamesSampled, insufficient.MinimumRequired), computedAtUtc);
         }
 
         var patternList = (PatternListResult)result;
@@ -99,7 +100,7 @@ public sealed class PlayerAnalysisRunner(
                 continue;
             }
 
-            var (rootCauseComputed, preventionRuleAdded) = await DetermineRootCauseAndGeneratePreventionRuleAsync(persisted, cancellationToken);
+            var (rootCauseComputed, preventionRuleAdded) = await DetermineRootCauseAndGeneratePreventionRuleAsync(persisted, locale, cancellationToken);
             rootCausesComputed += rootCauseComputed ? 1 : 0;
             preventionRulesGenerated += preventionRuleAdded ? 1 : 0;
         }
@@ -119,7 +120,7 @@ public sealed class PlayerAnalysisRunner(
     /// persisted for that reason (an Unavailable root cause on every pattern would be noise).
     /// </summary>
     private async Task<(bool RootCauseComputed, bool PreventionRuleAdded)> DetermineRootCauseAndGeneratePreventionRuleAsync(
-        Pattern pattern, CancellationToken cancellationToken)
+        Pattern pattern, string locale, CancellationToken cancellationToken)
     {
         var evidence = new RootCauseEvidence
         {
@@ -136,7 +137,7 @@ public sealed class PlayerAnalysisRunner(
             EvidenceRatios = new Dictionary<string, decimal>(),
         };
 
-        var rootCauseResult = await rootCauseEngine.DetermineRootCauseAsync(evidence, cancellationToken);
+        var rootCauseResult = await rootCauseEngine.DetermineRootCauseAsync(evidence, locale, cancellationToken);
         if (rootCauseResult.Classification == MetricClassification.Unavailable)
         {
             return (false, false);
@@ -154,12 +155,16 @@ public sealed class PlayerAnalysisRunner(
 
         await rootCauseRepository.UpsertAsync(rootCause, cancellationToken);
 
-        if (rootCauseResult.RuleCode is null)
-        {
-            return (true, false);
-        }
-
-        var ruleDescription = PreventionRuleGenerator.GenerateRuleDescription(rootCauseResult.RuleCode);
+        // Deterministic rule-code match gets the canned template; an AI-interpreted hypothesis (no
+        // RuleCode — see RootCauseEngine's doc comment) still gets a real rule, built from the AI's
+        // own already-computed cause text rather than left as a dead end (Spec §17.2's intent — every
+        // computed cause should give the player something to act on).
+        var ruleDescription = rootCauseResult.RuleCode is not null
+            ? PreventionRuleGenerator.GenerateRuleDescription(rootCauseResult.RuleCode, locale)
+            : rootCauseResult.Classification == MetricClassification.AiInterpreted
+                ? PreventionRuleGenerator.GenerateFromAiHypothesis(
+                    pattern.TaxonomyCode, pattern.Occurrences, pattern.GamesSampled, rootCauseResult.CauseDescription, locale)
+                : null;
         if (ruleDescription is null)
         {
             return (true, false);

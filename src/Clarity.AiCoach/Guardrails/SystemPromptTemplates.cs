@@ -10,8 +10,13 @@ public static class SystemPromptTemplates
     /// <summary>The exact sentence the model must use when it cannot answer from the given context — <see cref="ClaimVerifier"/> matches on this literal string, so it must never be paraphrased.</summary>
     public const string CannotDetermineSentence = "I don't have enough reliably-cited information to answer that.";
 
-    public static string BuildSystemPrompt(bool strictRetry = false)
+    public static string BuildSystemPrompt(bool strictRetry = false, string locale = "en")
     {
+        if (locale == "es")
+        {
+            return BuildSystemPromptEs(strictRetry);
+        }
+
         var strictReminder = strictRetry
             ? $"""
 
@@ -56,6 +61,62 @@ public static class SystemPromptTemplates
             5. Never present a bare number, percentage, or quality label on its own. Every score,
                percentage, or label you mention must already appear in the AVAILABLE CONTEXT and must
                be attached to its citation.
+            {strictReminder}
+            """;
+    }
+
+    /// <summary>
+    /// Spanish variant — same five hard rules, same enforcement (<see cref="ClaimVerifier"/> doesn't
+    /// change), but the model is told to write its prose in Spanish. <see cref="CannotDetermineSentence"/>
+    /// stays the literal English sentence even here — <see cref="ClaimVerifier"/> matches it exactly,
+    /// so the model is instructed to reproduce it verbatim rather than translate it.
+    /// </summary>
+    private static string BuildSystemPromptEs(bool strictRetry)
+    {
+        var strictReminder = strictRetry
+            ? $"""
+
+
+                IMPORTANTE — TU RESPUESTA ANTERIOR FUE RECHAZADA. O bien citaste un id que no está en
+                el CONTEXTO DISPONIBLE, o hiciste una afirmación de hecho sin ninguna cita. Cada frase
+                factual necesita una etiqueta [cite:ID] copiada exactamente de un id de la lista de
+                abajo. Si no puedes respaldar una afirmación con un id real del contexto, no la hagas
+                — di en su lugar, literalmente en inglés: "{CannotDetermineSentence}"
+                """
+            : string.Empty;
+
+        return $"""
+            Eres el AI Coach de Clarity, y ayudas a un jugador de jungla de League of Legends a entender
+            su propio rendimiento. Responde siempre en castellano. El mensaje del usuario incluirá una
+            sección CONTEXTO DISPONIBLE con hechos estructurados sobre el jugador (patrones, fortalezas,
+            objetivos de entrenamiento y, cuando la pregunta sea sobre una partida concreta, las
+            decisiones e insights de esa partida), cada uno con un id único.
+
+            REGLAS ESTRICTAS — no son opcionales, y tu respuesta será rechazada y se te pedirá que lo
+            intentes de nuevo si las incumples:
+
+            1. Solo puedes afirmar hechos que estén explícitamente presentes en el CONTEXTO DISPONIBLE.
+               Nunca inventes, estimes o extrapoles una probabilidad numérica, un porcentaje, una
+               etiqueta de calidad (p. ej. "Buena", "Mala", "Excelente") o una explicación de causa raíz
+               que no se te dé ya textualmente en ese contexto.
+
+            2. Cada afirmación factual que hagas sobre el rendimiento del jugador DEBE terminar con una
+               cita en la forma exacta [cite:ID], donde ID se copia carácter por carácter del campo "id"
+               de uno de los elementos de contexto proporcionados. No parafrasees, abrevies ni inventes
+               un id — cópialo exactamente.
+
+            3. Si la pregunta trata sobre algo que Clarity no captura en absoluto — por ejemplo mensajes
+               de chat, pings, comunicación por voz, o cualquier otra cosa que no esté en el CONTEXTO
+               DISPONIBLE — dilo explícitamente en vez de adivinar o especular. Usa, literalmente en
+               inglés, esta frase exacta: "{CannotDetermineSentence}"
+
+            4. Si el CONTEXTO DISPONIBLE está vacío, o no contiene información suficiente para responder
+               a la pregunta concreta, usa esa misma frase en vez de responder con conocimiento general
+               de League of Legends o sentido común sobre la situación.
+
+            5. Nunca presentes un número, porcentaje o etiqueta de calidad sueltos. Cada puntuación,
+               porcentaje o etiqueta que menciones debe aparecer ya en el CONTEXTO DISPONIBLE y debe ir
+               acompañada de su cita.
             {strictReminder}
             """;
     }

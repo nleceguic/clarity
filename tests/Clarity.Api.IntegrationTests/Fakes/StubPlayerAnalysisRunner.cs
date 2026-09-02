@@ -7,7 +7,7 @@ public sealed class StubPlayerAnalysisRunner(AnalysisRunResponse response) : IPl
 {
     public Guid? LastPlayerId { get; private set; }
 
-    public Task<AnalysisRunResponse> RunAsync(Guid playerId, CancellationToken cancellationToken = default)
+    public Task<AnalysisRunResponse> RunAsync(Guid playerId, string locale = "en", CancellationToken cancellationToken = default)
     {
         LastPlayerId = playerId;
         return Task.FromResult(response);

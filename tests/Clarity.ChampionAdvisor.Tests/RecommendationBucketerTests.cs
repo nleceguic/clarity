@@ -45,7 +45,9 @@ public sealed class RecommendationBucketerTests
         Assert.Equal(["Aggression", "Scaling"], result.Strengths.Select(f => f.Dimension));
         Assert.Equal(["SkillshotCombo", "Macro"], result.Improvements.Select(f => f.Dimension));
         Assert.Contains("TestChampion", result.Reason);
-        Assert.Contains("Potential", result.Reason);
+        Assert.Contains("potential pick", result.Reason);
+        Assert.Contains("In its favor", result.Reason);
+        Assert.Contains("Worth knowing", result.Reason);
     }
 
     [Fact]
@@ -60,6 +62,7 @@ public sealed class RecommendationBucketerTests
 
         Assert.Empty(result.Strengths);
         Assert.Empty(result.Improvements);
-        Assert.Contains("none", result.Reason);
+        Assert.Contains("No dimension stands out", result.Reason);
+        Assert.DoesNotContain("Worth knowing", result.Reason);
     }
 }

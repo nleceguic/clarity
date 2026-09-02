@@ -13,7 +13,7 @@ namespace Clarity.Analysis.Prevention;
 /// </summary>
 public sealed class DefaultUnavailableCausalHypothesisProvider : IAiCausalHypothesisProvider
 {
-    public Task<AiCausalHypothesisResult> GetHypothesisAsync(RootCauseEvidence evidence, CancellationToken cancellationToken = default) =>
+    public Task<AiCausalHypothesisResult> GetHypothesisAsync(RootCauseEvidence evidence, string locale = "en", CancellationToken cancellationToken = default) =>
         Task.FromResult(new AiCausalHypothesisResult
         {
             IsAvailable = false,

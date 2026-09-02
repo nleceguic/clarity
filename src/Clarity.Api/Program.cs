@@ -4,6 +4,11 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 using Clarity.AiCoach;
 using Clarity.AiCoach.Anthropic;
+using Clarity.ChampionAdvisor;
+using Clarity.Analysis.Decisions;
+using Clarity.Analysis.Errors;
+using Clarity.Analysis.GameState;
+using Clarity.Analysis.Knowledge;
 using Clarity.Analysis.Patterns;
 using Clarity.Analysis.Prevention;
 using Clarity.Api.Auth;
@@ -177,6 +182,17 @@ builder.Services.AddScoped<IReconstructedTimelineRepository, ReconstructedTimeli
 builder.Services.AddScoped<IDecisionPointRepository, DecisionPointRepository>();
 builder.Services.AddScoped<IInsightRepository, InsightRepository>();
 
+builder.Services.AddScoped<IGameStateReconstructor, GameStateReconstructor>();
+builder.Services.AddScoped<IPlayerKnowledgeEngine, PlayerKnowledgeEngine>();
+builder.Services.AddScoped<IPlayerKnowledgeStateRepository, PlayerKnowledgeStateRepository>();
+builder.Services.AddScoped<IDecisionPointDetector, DecisionPointDetector>();
+builder.Services.AddScoped<IDecisionScorer, DecisionScorer>();
+builder.Services.AddScoped<IDecisionQualityClassifier, DecisionQualityClassifier>();
+builder.Services.AddScoped<IErrorClassifier, ErrorClassifier>();
+builder.Services.AddScoped<IStrengthClassifier, StrengthClassifier>();
+builder.Services.AddScoped<IMatchAnalysisRunner, MatchAnalysisRunner>();
+builder.Services.AddScoped<IPlayerProfileCalculator, PlayerProfileCalculator>();
+
 builder.Services.AddScoped<IPlayerProfileRepository, PlayerProfileRepository>();
 builder.Services.AddScoped<IPatternRepository, PatternRepository>();
 builder.Services.AddScoped<IRootCauseRepository, RootCauseRepository>();
@@ -185,6 +201,7 @@ builder.Services.AddScoped<ITrainingGoalRepository, TrainingGoalRepository>();
 
 builder.Services.AddScoped<IChampionRecommendationRepository, ChampionRecommendationRepository>();
 builder.Services.AddScoped<IChampionProfileRepository, ChampionProfileRepository>();
+builder.Services.AddScoped<IChampionRecommendationCalculator, ChampionRecommendationCalculator>();
 
 builder.Services.AddScoped<IPatternEngine, PatternEngine>();
 // The API's own on-demand POST /analysis/run keeps the placeholder provider — Phase 15's real AI
@@ -265,6 +282,47 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapPrometheusScrapingEndpoint("/metrics").DisableRateLimiting();
 
 app.MapControllers();
+
+// Idempotent per-patch seed of ChampionReferenceData into the ChampionProfile table (Spec §18.1c) —
+// nothing else populates it, and ChampionRecommendationCalculator needs the rows to exist before it
+// can generate anything. Upsert makes re-running this on every startup safe. Best-effort: a database
+// that isn't reachable yet at startup must never take the whole process down with it — /health's own
+// contract (see HealthEndpointTests) is that it stays up regardless of DB reachability.
+try
+{
+    using var seedScope = app.Services.CreateScope();
+    var championProfileRepository = seedScope.ServiceProvider.GetRequiredService<IChampionProfileRepository>();
+
+    // Cheap short-circuit: once any champion is seeded for the current patch, they all were (this
+    // loop always runs to completion together) — skip the other 17 round trips on every subsequent
+    // process start against an already-seeded database, rather than re-upserting on every boot.
+    var alreadySeeded = await championProfileRepository.GetByChampionAndPatchAsync(
+        ChampionReferenceData.Champions[0].ChampionId, ChampionReferenceData.CurrentPatchVersion) is not null;
+
+    foreach (var champion in alreadySeeded ? [] : ChampionReferenceData.Champions)
+    {
+        await championProfileRepository.UpsertAsync(new Clarity.Domain.Entities.ChampionProfile
+        {
+            Id = Guid.CreateVersion7(),
+            ChampionId = champion.ChampionId,
+            ChampionName = champion.ChampionName,
+            PatchVersion = champion.PatchVersion,
+            MechanicalDifficulty = champion.MechanicalDifficulty,
+            MacroComplexity = champion.MacroComplexity,
+            SkillshotDependency = champion.SkillshotDependency,
+            ComboComplexity = champion.ComboComplexity,
+            TeamDependency = champion.TeamDependency,
+            ScalingCurve = champion.ScalingCurve,
+            SnowballPotential = champion.SnowballPotential,
+            MetaStrength = champion.MetaStrength,
+            LastReviewedAtUtc = DateTimeOffset.UtcNow,
+        });
+    }
+}
+catch (Exception ex)
+{
+    app.Logger.LogError(ex, "ChampionProfile seed failed at startup — champion recommendations will stay unavailable until this succeeds on a later restart.");
+}
 
 app.Run();
 

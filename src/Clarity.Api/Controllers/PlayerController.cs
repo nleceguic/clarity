@@ -1,5 +1,6 @@
 ﻿using Clarity.Analysis.Patterns;
 using Clarity.Analysis.Patterns.Models;
+using Clarity.Api.Localization;
 using Clarity.Api.Mapping;
 using Clarity.Contracts.Player;
 using Clarity.Contracts.Training;
@@ -16,8 +17,21 @@ public sealed class PlayerController(
     IRootCauseRepository rootCauseRepository,
     IPreventionRuleRepository preventionRuleRepository,
     ITrainingGoalRepository trainingGoalRepository,
-    IPatternEngine patternEngine) : ClarityControllerBase
+    IPatternEngine patternEngine,
+    IPlayerRepository playerRepository) : ClarityControllerBase
 {
+    [HttpPut("locale")]
+    public async Task<IActionResult> SetLocale([FromBody] SetLocaleRequest request, CancellationToken cancellationToken)
+    {
+        if (!TryGetCallerPlayerId(out var playerId))
+        {
+            return Unauthenticated();
+        }
+
+        await playerRepository.SetPreferredLocaleAsync(playerId, request.Locale, cancellationToken);
+        return NoContent();
+    }
+
     [HttpGet("profile")]
     public async Task<IActionResult> GetProfile(CancellationToken cancellationToken)
     {
@@ -30,7 +44,7 @@ public sealed class PlayerController(
         if (profile is null)
         {
             return Ok(new PlayerProfileResponse(
-                false, "No player profile exists yet — not enough analyzed matches.",
+                false, Messages.NoPlayerProfile(GetLocale()),
                 null, null, null, null, null, null, null, null));
         }
 
@@ -51,7 +65,7 @@ public sealed class PlayerController(
         var playerProfileId = await patternRepository.GetPlayerProfileIdAsync(playerId, cancellationToken);
         if (playerProfileId is null)
         {
-            return Ok(new PatternsResponse(false, "No player profile exists yet — not enough analyzed matches.", null, null, null));
+            return Ok(new PatternsResponse(false, Messages.NoPlayerProfile(GetLocale()), null, null, null));
         }
 
         var patterns = await patternRepository.GetByPlayerProfileIdAsync(playerProfileId.Value, cancellationToken);
@@ -106,7 +120,7 @@ public sealed class PlayerController(
         if (result is InsufficientDataResult insufficient)
         {
             return Ok(new StrengthsResponse(
-                false, $"Only {insufficient.GamesSampled} analyzed matches — {insufficient.MinimumRequired} required.",
+                false, Messages.InsufficientAnalyzedMatches(GetLocale(), insufficient.GamesSampled, insufficient.MinimumRequired),
                 insufficient.GamesSampled, insufficient.MinimumRequired, null));
         }
 

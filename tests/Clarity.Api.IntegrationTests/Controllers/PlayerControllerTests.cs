@@ -21,7 +21,8 @@ public sealed class PlayerControllerTests(PostgresFixture fixture)
             new RootCauseRepository(dbContext),
             new PreventionRuleRepository(dbContext),
             new TrainingGoalRepository(dbContext),
-            new PatternEngine())
+            new PatternEngine(),
+            new PlayerRepository(dbContext))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
@@ -144,5 +145,38 @@ public sealed class PlayerControllerTests(PostgresFixture fixture)
         var result = await controller.GetProfile(CancellationToken.None);
 
         Assert.IsType<UnauthorizedObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task SetLocale_PersistsPreference_ReadableByRepositoryDirectly()
+    {
+        await using var seedContext = fixture.CreateDbContext();
+        var player = await SeedPlayerAsync(seedContext);
+
+        await using var dbContext = fixture.CreateDbContext();
+        var controller = BuildController(dbContext, player.Id);
+
+        var result = await controller.SetLocale(new SetLocaleRequest("es"), CancellationToken.None);
+
+        Assert.IsType<NoContentResult>(result);
+        await using var readContext = fixture.CreateDbContext();
+        var persisted = await new PlayerRepository(readContext).GetPreferredLocaleAsync(player.Id, CancellationToken.None);
+        Assert.Equal("es", persisted);
+    }
+
+    [Fact]
+    public async Task SetLocale_UnrecognizedValue_NormalizesToEnglish()
+    {
+        await using var seedContext = fixture.CreateDbContext();
+        var player = await SeedPlayerAsync(seedContext);
+
+        await using var dbContext = fixture.CreateDbContext();
+        var controller = BuildController(dbContext, player.Id);
+
+        await controller.SetLocale(new SetLocaleRequest("fr"), CancellationToken.None);
+
+        await using var readContext = fixture.CreateDbContext();
+        var persisted = await new PlayerRepository(readContext).GetPreferredLocaleAsync(player.Id, CancellationToken.None);
+        Assert.Equal("en", persisted);
     }
 }

@@ -18,6 +18,7 @@ public sealed class PlayerConfiguration : IEntityTypeConfiguration<Player>
         builder.HasIndex(p => p.Email).IsUnique();
         builder.Property(p => p.PasswordHash).IsRequired();
         builder.Property(p => p.CreatedAtUtc).IsRequired();
+        builder.Property(p => p.PreferredLocale).IsRequired().HasMaxLength(8).HasDefaultValue("en");
 
         builder.HasMany(p => p.Accounts)
             .WithOne()

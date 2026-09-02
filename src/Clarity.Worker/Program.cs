@@ -67,6 +67,7 @@ builder.Services.AddTokenBucketLimiter(options =>
 
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 builder.Services.AddScoped<IMatchRepository, MatchRepository>();
+builder.Services.AddScoped<IPlayerRepository, PlayerRepository>();
 builder.Services.AddMatchIngestion();
 builder.Services.AddScoped<RecurringIngestionScheduler>();
 

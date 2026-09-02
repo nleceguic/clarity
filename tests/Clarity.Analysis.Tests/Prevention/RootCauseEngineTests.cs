@@ -12,7 +12,7 @@ public sealed class RootCauseEngineTests
     {
         public bool WasCalled { get; private set; }
 
-        public Task<AiCausalHypothesisResult> GetHypothesisAsync(RootCauseEvidence evidence, CancellationToken cancellationToken = default)
+        public Task<AiCausalHypothesisResult> GetHypothesisAsync(RootCauseEvidence evidence, string locale = "en", CancellationToken cancellationToken = default)
         {
             WasCalled = true;
             return Task.FromResult(new AiCausalHypothesisResult { IsAvailable = true, CauseDescription = cause, Confidence = new Confidence(confidence) });

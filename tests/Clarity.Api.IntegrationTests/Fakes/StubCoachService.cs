@@ -8,7 +8,7 @@ public sealed class StubCoachService(CoachAnswerResult result) : ICoachService
     public string? LastQuestion { get; private set; }
     public Guid? LastMatchId { get; private set; }
 
-    public Task<CoachAnswerResult> AskAsync(Guid playerId, string question, Guid? matchId, CancellationToken cancellationToken = default)
+    public Task<CoachAnswerResult> AskAsync(Guid playerId, string question, Guid? matchId, string locale = "en", CancellationToken cancellationToken = default)
     {
         LastPlayerId = playerId;
         LastQuestion = question;

@@ -50,7 +50,7 @@ public static class EvalRunner
             new NoOpAiCoachInteractionRepository());
 
         var playerId = Guid.NewGuid();
-        var result = await coachService.AskAsync(playerId, example.Question, example.MatchId, cancellationToken);
+        var result = await coachService.AskAsync(playerId, example.Question, example.MatchId, "en", cancellationToken);
 
         return result switch
         {

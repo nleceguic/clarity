@@ -16,8 +16,9 @@ namespace Clarity.Analysis.Prevention;
 public sealed class RootCauseEngine(IAiCausalHypothesisProvider aiCausalHypothesisProvider) : IRootCauseEngine
 {
     public const string UnavailableCauseDescription = "Root cause unknown — no rule matched and AI fallback is not yet available.";
+    public const string UnavailableCauseDescriptionEs = "Causa raíz desconocida — ninguna regla coincidió y el respaldo de IA aún no está disponible.";
 
-    public async Task<RootCauseResult> DetermineRootCauseAsync(RootCauseEvidence evidence, CancellationToken cancellationToken = default)
+    public async Task<RootCauseResult> DetermineRootCauseAsync(RootCauseEvidence evidence, string locale = "en", CancellationToken cancellationToken = default)
     {
         var ruleMatch = RootCauseRuleLibrary.TryMatch(evidence);
         if (ruleMatch is not null)
@@ -32,7 +33,7 @@ public sealed class RootCauseEngine(IAiCausalHypothesisProvider aiCausalHypothes
             };
         }
 
-        var aiResult = await aiCausalHypothesisProvider.GetHypothesisAsync(evidence, cancellationToken);
+        var aiResult = await aiCausalHypothesisProvider.GetHypothesisAsync(evidence, locale, cancellationToken);
         if (aiResult.IsAvailable && aiResult.CauseDescription is not null)
         {
             return new RootCauseResult
@@ -45,7 +46,7 @@ public sealed class RootCauseEngine(IAiCausalHypothesisProvider aiCausalHypothes
 
         return new RootCauseResult
         {
-            CauseDescription = UnavailableCauseDescription,
+            CauseDescription = locale == "es" ? UnavailableCauseDescriptionEs : UnavailableCauseDescription,
             Classification = MetricClassification.Unavailable,
             Confidence = new Confidence(0m),
         };

@@ -8,6 +8,12 @@ public sealed class Player
     public required string Email { get; set; }
     public required string PasswordHash { get; set; }
     public required DateTimeOffset CreatedAtUtc { get; init; }
+
+    /// <summary>"en" or "es" — the language the frontend UI toggle was last set to (persisted so
+    /// background jobs with no per-request context, like Clarity.Worker's scheduled root-cause
+    /// hypothesis generation, can still respect it). Defaults to "en".</summary>
+    public string PreferredLocale { get; set; } = "en";
+
     public List<Account> Accounts { get; init; } = [];
     public List<TrainingGoal> TrainingGoals { get; init; } = [];
     public List<RefreshToken> RefreshTokens { get; init; } = [];

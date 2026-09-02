@@ -14,5 +14,5 @@ namespace Clarity.Analysis.Prevention;
 /// </summary>
 public interface IAiCausalHypothesisProvider
 {
-    Task<AiCausalHypothesisResult> GetHypothesisAsync(RootCauseEvidence evidence, CancellationToken cancellationToken = default);
+    Task<AiCausalHypothesisResult> GetHypothesisAsync(RootCauseEvidence evidence, string locale = "en", CancellationToken cancellationToken = default);
 }

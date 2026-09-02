@@ -53,6 +53,7 @@ public sealed class AnalysisPipelineOrchestrator(
     IPatternRepository patternRepository,
     IRootCauseRepository rootCauseRepository,
     IPreventionRuleRepository preventionRuleRepository,
+    IPlayerRepository playerRepository,
     ILogger<AnalysisPipelineOrchestrator> logger) : IAnalysisPipelineOrchestrator
 {
     public async Task<bool> ReconstructAndPersistAsync(Guid matchId, CancellationToken cancellationToken = default)
@@ -318,6 +319,10 @@ public sealed class AnalysisPipelineOrchestrator(
             return;
         }
 
+        // The one place this scheduled batch has no per-request locale — read the player's own
+        // persisted preference (set whenever they toggle the frontend's ES/EN switch) instead.
+        var locale = await playerRepository.GetPreferredLocaleAsync(playerId, cancellationToken);
+
         var errorRecords = await patternRepository.GetErrorRecordsForPlayerAsync(playerId, cancellationToken);
         var matchSamples = errorRecords
             .GroupBy(r => r.MatchId)
@@ -376,7 +381,7 @@ public sealed class AnalysisPipelineOrchestrator(
             var persisted = persistedPatterns.SingleOrDefault(p => p.TaxonomyCode.ToString() == computed.Code);
             if (persisted is not null)
             {
-                await DetermineRootCauseAndGeneratePreventionRuleAsync(persisted, computed, cancellationToken);
+                await DetermineRootCauseAndGeneratePreventionRuleAsync(persisted, computed, locale, cancellationToken);
             }
         }
     }
@@ -393,7 +398,7 @@ public sealed class AnalysisPipelineOrchestrator(
     /// persisted for that same reason (an Unavailable root cause on every pattern would be noise, not
     /// signal; see the method body).
     /// </summary>
-    private async Task DetermineRootCauseAndGeneratePreventionRuleAsync(Pattern pattern, ComputedPattern computed, CancellationToken cancellationToken)
+    private async Task DetermineRootCauseAndGeneratePreventionRuleAsync(Pattern pattern, ComputedPattern computed, string locale, CancellationToken cancellationToken)
     {
         var evidence = new RootCauseEvidence
         {
@@ -410,7 +415,7 @@ public sealed class AnalysisPipelineOrchestrator(
             EvidenceRatios = new Dictionary<string, decimal>(),
         };
 
-        var rootCauseResult = await rootCauseEngine.DetermineRootCauseAsync(evidence, cancellationToken);
+        var rootCauseResult = await rootCauseEngine.DetermineRootCauseAsync(evidence, locale, cancellationToken);
         if (rootCauseResult.Classification == Domain.Enums.MetricClassification.Unavailable)
         {
             return;
@@ -428,12 +433,16 @@ public sealed class AnalysisPipelineOrchestrator(
 
         await rootCauseRepository.UpsertAsync(rootCause, cancellationToken);
 
-        if (rootCauseResult.RuleCode is null)
-        {
-            return;
-        }
-
-        var ruleDescription = PreventionRuleGenerator.GenerateRuleDescription(rootCauseResult.RuleCode);
+        // Deterministic rule-code match gets the canned template; an AI-interpreted hypothesis (no
+        // RuleCode — see RootCauseEngine's doc comment) still gets a real rule, built from the AI's
+        // own already-computed cause text rather than left as a dead end (Spec §17.2's intent — every
+        // computed cause should give the player something to act on).
+        var ruleDescription = rootCauseResult.RuleCode is not null
+            ? PreventionRuleGenerator.GenerateRuleDescription(rootCauseResult.RuleCode, locale)
+            : rootCauseResult.Classification == Domain.Enums.MetricClassification.AiInterpreted
+                ? PreventionRuleGenerator.GenerateFromAiHypothesis(
+                    pattern.TaxonomyCode, pattern.Occurrences, pattern.GamesSampled, rootCauseResult.CauseDescription, locale)
+                : null;
         if (ruleDescription is null)
         {
             return;

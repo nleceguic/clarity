@@ -51,9 +51,12 @@ public sealed class ChampionsControllerTests(PostgresFixture fixture)
         var championProfile = new ChampionProfile
         {
             Id = Guid.CreateVersion7(),
-            ChampionId = 64,
+            // Deliberately not a real ChampionReferenceData entry (e.g. Lee Sin/"14.1") — that reference
+            // data is seeded into this same table at API startup (Program.cs), and (ChampionId,
+            // PatchVersion) is unique, so a real id/patch pair here would collide with it.
+            ChampionId = 999_964,
             ChampionName = "Lee Sin",
-            PatchVersion = "14.1",
+            PatchVersion = "test-fixture-patch",
             MechanicalDifficulty = 0.9m,
             MacroComplexity = 0.75m,
             SkillshotDependency = 0.85m,

@@ -9,5 +9,5 @@ public interface IRootCauseEngine
     /// matches does this fall back to the injected <see cref="IAiCausalHypothesisProvider"/>. Always
     /// returns a populated <see cref="RootCauseResult"/> — never null, never a silently-omitted cause.
     /// </summary>
-    Task<RootCauseResult> DetermineRootCauseAsync(RootCauseEvidence evidence, CancellationToken cancellationToken = default);
+    Task<RootCauseResult> DetermineRootCauseAsync(RootCauseEvidence evidence, string locale = "en", CancellationToken cancellationToken = default);
 }

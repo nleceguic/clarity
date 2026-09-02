@@ -23,7 +23,7 @@ public sealed class CoachService(
     /// <summary>Spec §19.2 step 3: "retry once with a stricter prompt... if it fails twice, return the guardrail-enforced 'cannot determine' response". Two attempts total, never more.</summary>
     public const int MaxAttempts = 2;
 
-    public async Task<CoachAnswerResult> AskAsync(Guid playerId, string question, Guid? matchId, CancellationToken cancellationToken = default)
+    public async Task<CoachAnswerResult> AskAsync(Guid playerId, string question, Guid? matchId, string locale = "en", CancellationToken cancellationToken = default)
     {
         var context = await contextBuilder.BuildAsync(playerId, matchId, cancellationToken);
         var userMessage = BuildUserMessage(question, context);
@@ -32,7 +32,7 @@ public sealed class CoachService(
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {
             var strict = attempt > 1;
-            var systemPrompt = SystemPromptTemplates.BuildSystemPrompt(strict);
+            var systemPrompt = SystemPromptTemplates.BuildSystemPrompt(strict, locale);
             var llmResult = await anthropicClient.SendMessageAsync(systemPrompt, userMessage, cancellationToken);
 
             switch (llmResult)
@@ -58,10 +58,13 @@ public sealed class CoachService(
 
                 case AnthropicResult.RateLimited rateLimited:
                     CoachMetrics.Answers.Add(1, new KeyValuePair<string, object?>("outcome", "provider_unavailable"));
-                    return new CoachAnswerResult.ProviderUnavailable(
-                        rateLimited.RetryAfter is { } retryAfter
+                    return new CoachAnswerResult.ProviderUnavailable(locale == "es"
+                        ? (rateLimited.RetryAfter is { } retryAfterEs
+                            ? $"El proveedor de IA está limitando peticiones; reinténtalo en {retryAfterEs.TotalSeconds:0}s."
+                            : "El proveedor de IA está limitando peticiones ahora mismo.")
+                        : (rateLimited.RetryAfter is { } retryAfter
                             ? $"The AI provider is rate-limited; retry after {retryAfter.TotalSeconds:0}s."
-                            : "The AI provider is rate-limited.");
+                            : "The AI provider is rate-limited."));
 
                 case AnthropicResult.Unavailable unavailable:
                     CoachMetrics.Answers.Add(1, new KeyValuePair<string, object?>("outcome", "provider_unavailable"));

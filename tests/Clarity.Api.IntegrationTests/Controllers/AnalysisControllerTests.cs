@@ -18,7 +18,7 @@ public sealed class AnalysisControllerTests
 {
     private static AnalysisController BuildController(AnalysisRunResponse runnerResponse, IAnalysisRunStore store, Guid? callerPlayerId)
     {
-        var controller = new AnalysisController(new StubPlayerAnalysisRunner(runnerResponse), store)
+        var controller = new AnalysisController(new StubPlayerAnalysisRunner(runnerResponse), new StubPlayerProfileCalculator(), new StubChampionRecommendationCalculator(), store)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };

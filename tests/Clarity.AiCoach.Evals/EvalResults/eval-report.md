@@ -1,6 +1,6 @@
 # AI Coach Eval Report
 
-Generated: 2026-08-27 10:43:03Z
+Generated: 2026-08-31 13:45:27Z
 
 Mode: OFFLINE (no ANTHROPIC_API_KEY configured — verification pipeline exercised against a fixture response, not a live model call)
 

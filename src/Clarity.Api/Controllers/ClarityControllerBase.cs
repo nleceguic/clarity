@@ -1,4 +1,5 @@
 ﻿using System.Security.Claims;
+using Clarity.Api.Localization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -30,5 +31,7 @@ public abstract class ClarityControllerBase : ControllerBase
     }
 
     protected IActionResult Unauthenticated() =>
-        Unauthorized(new { message = "A valid access token is required." });
+        Unauthorized(new { message = Messages.ValidAccessTokenRequired(GetLocale()) });
+
+    protected string GetLocale() => LocaleResolver.Resolve(Request);
 }

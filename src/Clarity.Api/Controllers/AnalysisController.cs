@@ -5,7 +5,11 @@ namespace Clarity.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/analysis")]
-public sealed class AnalysisController(IPlayerAnalysisRunner analysisRunner, IAnalysisRunStore analysisRunStore) : ClarityControllerBase
+public sealed class AnalysisController(
+    IPlayerAnalysisRunner analysisRunner,
+    IPlayerProfileCalculator playerProfileCalculator,
+    IChampionRecommendationCalculator championRecommendationCalculator,
+    IAnalysisRunStore analysisRunStore) : ClarityControllerBase
 {
     [HttpPost("run")]
     public async Task<IActionResult> Run(CancellationToken cancellationToken)
@@ -15,7 +19,15 @@ public sealed class AnalysisController(IPlayerAnalysisRunner analysisRunner, IAn
             return Unauthenticated();
         }
 
-        var response = await analysisRunner.RunAsync(playerId, cancellationToken);
+        var locale = GetLocale();
+
+        // Patterns are gated on an existing PlayerProfile row — recompute it first so a caller who
+        // has analyzed matches but no profile yet (e.g. never triggered ingest's own auto-recompute)
+        // isn't stuck on "no player profile exists yet" forever.
+        await playerProfileCalculator.RecomputeAsync(playerId, cancellationToken);
+
+        var response = await analysisRunner.RunAsync(playerId, locale, cancellationToken);
+        await championRecommendationCalculator.RecomputeAsync(playerId, locale, cancellationToken);
         return Ok(response);
     }
 
