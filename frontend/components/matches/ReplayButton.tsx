@@ -1,3 +1,7 @@
+"use client";
+
+import { useLocale } from "@/lib/i18n/LocaleContext";
+
 /**
  * Phase 17 (Desktop Agent) will report whether a local .rofl file matching this match exists.
  * Until that signal exists, this always returns false — the button is hidden entirely (never a
@@ -9,13 +13,14 @@ function hasLocalReplayAvailable(_matchId: string): boolean {
 }
 
 export function ReplayButton({ matchId }: { matchId: string }) {
+  const { t } = useLocale();
   if (!hasLocalReplayAvailable(matchId)) {
     return null;
   }
 
   return (
     <button type="button" className="rounded bg-accent-blue px-3 py-1.5 text-sm text-white hover:bg-primary-blue">
-      View in Replay
+      {t("match.replayButton")}
     </button>
   );
 }

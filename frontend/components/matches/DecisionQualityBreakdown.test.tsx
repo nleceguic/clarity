@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { DecisionQualityBreakdown } from "./DecisionQualityBreakdown";
 import type { DecisionPointResponse } from "@/lib/api-client";
+import { LocaleProvider } from "@/lib/i18n/LocaleContext";
 
 function decision(qualityLevel: DecisionPointResponse["qualityLevel"]): DecisionPointResponse {
   return {
@@ -23,7 +24,11 @@ function decision(qualityLevel: DecisionPointResponse["qualityLevel"]): Decision
 
 describe("DecisionQualityBreakdown", () => {
   it("counts decisions per quality level", () => {
-    render(<DecisionQualityBreakdown decisions={[decision("Good"), decision("Good"), decision("Bad")]} />);
+    render(
+      <LocaleProvider>
+        <DecisionQualityBreakdown decisions={[decision("Good"), decision("Good"), decision("Bad")]} />
+      </LocaleProvider>,
+    );
     expect(screen.getByText("Good")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("Bad")).toBeInTheDocument();
@@ -31,7 +36,11 @@ describe("DecisionQualityBreakdown", () => {
   });
 
   it("renders an explicit empty state with no decisions", () => {
-    render(<DecisionQualityBreakdown decisions={[]} />);
+    render(
+      <LocaleProvider>
+        <DecisionQualityBreakdown decisions={[]} />
+      </LocaleProvider>,
+    );
     expect(screen.getByText(/No decision points recorded/)).toBeInTheDocument();
   });
 });

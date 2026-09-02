@@ -1,13 +1,9 @@
+"use client";
+
 import type { DecisionPointResponse, TimelineEventResponse } from "@/lib/api-client";
 import { formatMmSs } from "@/lib/format";
-
-const EVENT_LABELS: Record<string, string> = {
-  CHAMPION_KILL: "Kill",
-  ELITE_MONSTER_KILL: "Objective",
-  WARD_PLACED: "Ward",
-  WARD_KILLED: "Ward cleared",
-  BUILDING_KILL: "Structure",
-};
+import { useLocale } from "@/lib/i18n/LocaleContext";
+import { EVENT_TYPE_LABELS, DECISION_TYPE_LABELS, localize } from "@/lib/i18n/translations";
 
 type TimelineMarker =
   | { kind: "event"; timestampMs: number; label: string }
@@ -21,19 +17,20 @@ interface MatchTimelineProps {
 }
 
 export function MatchTimeline({ events, decisions, durationSeconds, onEventSelect }: MatchTimelineProps) {
+  const { locale } = useLocale();
   const markers: TimelineMarker[] = [
     ...events.map(
       (event): TimelineMarker => ({
         kind: "event",
         timestampMs: event.timestamp,
-        label: EVENT_LABELS[event.type] ?? event.type,
+        label: localize(EVENT_TYPE_LABELS, locale, event.type),
       }),
     ),
     ...decisions.map(
       (decision): TimelineMarker => ({
         kind: "decision",
         timestampMs: decision.timestampMs,
-        label: decision.type,
+        label: localize(DECISION_TYPE_LABELS, locale, decision.type),
         decisionId: decision.id,
         hasError: decision.errors.length > 0,
       }),

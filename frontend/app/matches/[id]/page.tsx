@@ -7,6 +7,8 @@ import { DecisionQualityBreakdown } from "@/components/matches/DecisionQualityBr
 import { MatchTimeline } from "@/components/matches/MatchTimeline";
 import { ReplayButton } from "@/components/matches/ReplayButton";
 import { formatDate } from "@/lib/format";
+import { useLocale } from "@/lib/i18n/LocaleContext";
+import { ROLE_LABELS, TAXONOMY_LABELS, DECISION_TYPE_LABELS, QUALITY_LEVEL_LABELS, localize } from "@/lib/i18n/translations";
 
 const SEVERITY_CLASSES: Record<string, string> = {
   High: "text-severity-high",
@@ -16,6 +18,7 @@ const SEVERITY_CLASSES: Record<string, string> = {
 
 export default function MatchReportPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const { locale, t } = useLocale();
   const match = useSWR(["match", id], () => api.getMatch(id));
   const decisions = useSWR(["decisions", id], () => api.getDecisions(id));
   const insights = useSWR(["insights", id], () => api.getInsights(id));
@@ -23,11 +26,11 @@ export default function MatchReportPage({ params }: { params: Promise<{ id: stri
   const [highlightedDecisionId, setHighlightedDecisionId] = useState<string | null>(null);
 
   if (match.error || decisions.error || insights.error || timeline.error) {
-    return <p className="text-severity-high">Match not found, or you weren&apos;t a participant in it.</p>;
+    return <p className="text-severity-high">{t("match.notFound")}</p>;
   }
 
   if (!match.data || !decisions.data || !insights.data || !timeline.data) {
-    return <p className="text-primary-blue/60">Loading match report…</p>;
+    return <p className="text-primary-blue/60">{t("match.loading")}</p>;
   }
 
   return (
@@ -35,17 +38,18 @@ export default function MatchReportPage({ params }: { params: Promise<{ id: stri
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold text-navy">
-            {match.data.win ? "Victory" : "Defeat"} — {formatDate(match.data.gameStartUtc)}
+            {match.data.win ? t("dashboard.victory") : t("dashboard.defeat")} — {formatDate(match.data.gameStartUtc, locale)}
           </h1>
           <p className="text-sm text-primary-blue/70">
-            Champion {match.data.championId} · {match.data.role} · {Math.round(match.data.durationSeconds / 60)} min
+            {match.data.championName} · {localize(ROLE_LABELS, locale, match.data.role)} · {Math.round(match.data.durationSeconds / 60)}{" "}
+            {t("match.minutesAbbrev")}
           </p>
         </div>
         <ReplayButton matchId={id} />
       </div>
 
       <section>
-        <h2 className="text-sm font-medium text-primary-blue">Decision quality breakdown</h2>
+        <h2 className="text-sm font-medium text-primary-blue">{t("match.decisionQualityBreakdown")}</h2>
         <div className="mt-2">
           <DecisionQualityBreakdown decisions={decisions.data} />
         </div>
@@ -53,7 +57,7 @@ export default function MatchReportPage({ params }: { params: Promise<{ id: stri
 
       {timeline.data.isAvailable ? (
         <section>
-          <h2 className="text-sm font-medium text-primary-blue">Timeline</h2>
+          <h2 className="text-sm font-medium text-primary-blue">{t("match.timeline")}</h2>
           <MatchTimeline
             events={timeline.data.events ?? []}
             decisions={decisions.data}
@@ -69,7 +73,7 @@ export default function MatchReportPage({ params }: { params: Promise<{ id: stri
       )}
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-primary-blue">Decisions</h2>
+        <h2 className="text-sm font-medium text-primary-blue">{t("match.decisions")}</h2>
         {decisions.data.map((decision) => (
           <div
             key={decision.id}
@@ -81,12 +85,12 @@ export default function MatchReportPage({ params }: { params: Promise<{ id: stri
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="font-medium text-navy">{decision.type}</span>
-              <span className="text-sm text-primary-blue/70">{decision.qualityLevel}</span>
+              <span className="font-medium text-navy">{localize(DECISION_TYPE_LABELS, locale, decision.type)}</span>
+              <span className="text-sm text-primary-blue/70">{localize(QUALITY_LEVEL_LABELS, locale, decision.qualityLevel)}</span>
             </div>
             {decision.errors.map((error, index) => (
               <p key={index} className={`mt-1 text-sm ${SEVERITY_CLASSES[error.severity] ?? "text-severity-high"}`}>
-                {error.taxonomyCode}
+                {localize(TAXONOMY_LABELS, locale, error.taxonomyCode)}
                 {error.probableCause ? ` — ${error.probableCause}` : ""}
               </p>
             ))}
@@ -100,9 +104,9 @@ export default function MatchReportPage({ params }: { params: Promise<{ id: stri
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-medium text-primary-blue">Key moments</h2>
+        <h2 className="text-sm font-medium text-primary-blue">{t("match.keyMoments")}</h2>
         {insights.data.length === 0 ? (
-          <p className="text-sm text-primary-blue/60">No additional insights recorded for this match.</p>
+          <p className="text-sm text-primary-blue/60">{t("match.noInsights")}</p>
         ) : (
           insights.data.map((insight) => (
             <p key={insight.id} className="text-sm text-navy">

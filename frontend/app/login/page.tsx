@@ -3,9 +3,11 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { login, register } from "@/lib/auth";
+import { useLocale } from "@/lib/i18n/LocaleContext";
 
 export default function LoginPage() {
   const router = useRouter();
+  const { t } = useLocale();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
@@ -25,7 +27,7 @@ export default function LoginPage() {
       }
       router.push("/dashboard");
     } catch {
-      setError(mode === "login" ? "Invalid email or password." : "Could not register — that email may already be in use.");
+      setError(mode === "login" ? t("login.errorLogin") : t("login.errorRegister"));
     } finally {
       setSubmitting(false);
     }
@@ -33,11 +35,11 @@ export default function LoginPage() {
 
   return (
     <div className="mx-auto max-w-sm space-y-6">
-      <h1 className="text-xl font-semibold text-navy">{mode === "login" ? "Log in" : "Create your account"}</h1>
+      <h1 className="text-xl font-semibold text-navy">{mode === "login" ? t("login.title") : t("login.registerTitle")}</h1>
       <form onSubmit={handleSubmit} className="space-y-4">
         {mode === "register" && (
           <label className="block text-sm">
-            Display name
+            {t("login.displayName")}
             <input
               className="mt-1 w-full rounded border border-primary-blue/20 px-3 py-2"
               value={displayName}
@@ -47,7 +49,7 @@ export default function LoginPage() {
           </label>
         )}
         <label className="block text-sm">
-          Email
+          {t("login.email")}
           <input
             type="email"
             className="mt-1 w-full rounded border border-primary-blue/20 px-3 py-2"
@@ -57,7 +59,7 @@ export default function LoginPage() {
           />
         </label>
         <label className="block text-sm">
-          Password
+          {t("login.password")}
           <input
             type="password"
             minLength={8}
@@ -73,7 +75,7 @@ export default function LoginPage() {
           disabled={submitting}
           className="w-full rounded bg-navy px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
-          {mode === "login" ? "Log in" : "Create account"}
+          {mode === "login" ? t("login.submitLogin") : t("login.submitRegister")}
         </button>
       </form>
       <button
@@ -81,7 +83,7 @@ export default function LoginPage() {
         className="text-sm text-primary-blue underline"
         onClick={() => setMode(mode === "login" ? "register" : "login")}
       >
-        {mode === "login" ? "Need an account? Register" : "Already have an account? Log in"}
+        {mode === "login" ? t("login.switchToRegister") : t("login.switchToLogin")}
       </button>
     </div>
   );

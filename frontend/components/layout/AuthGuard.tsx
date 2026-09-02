@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { getAccessToken, logout } from "@/lib/auth";
+import { useLocale } from "@/lib/i18n/LocaleContext";
 
 const PUBLIC_PATHS = ["/login"];
 
@@ -10,6 +11,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [ready, setReady] = useState(false);
+  const { t } = useLocale();
 
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect --
@@ -44,7 +46,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
             }}
             className="underline"
           >
-            Log out
+            {t("nav.logout")}
           </button>
         </div>
       )}
