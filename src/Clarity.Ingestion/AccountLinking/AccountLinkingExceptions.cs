@@ -5,7 +5,11 @@ public abstract class AccountLinkingException(string message) : Exception(messag
 
 /// <summary>Riot has no account for the given Riot ID (Account-V1 returned 404).</summary>
 public sealed class AccountNotFoundException(string gameName, string tagLine)
-    : AccountLinkingException($"No Riot account found for '{gameName}#{tagLine}'.");
+    : AccountLinkingException($"No Riot account found for '{gameName}#{tagLine}'.")
+{
+    public string GameName { get; } = gameName;
+    public string TagLine { get; } = tagLine;
+}
 
 /// <summary>
 /// The resolved PUUID is already linked to a different Clarity player. Ownership is exclusive —

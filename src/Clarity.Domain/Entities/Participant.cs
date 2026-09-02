@@ -12,6 +12,7 @@ public sealed record Participant
     public required Guid AccountId { get; init; }
     public required string Puuid { get; init; }
     public required int ChampionId { get; init; }
+    public required string ChampionName { get; init; }
     public required int TeamId { get; init; }
     public required Role Role { get; init; }
     public required bool Win { get; init; }

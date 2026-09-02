@@ -17,6 +17,7 @@ public sealed class ParticipantConfiguration : IEntityTypeConfiguration<Particip
         builder.Property(p => p.AccountId).IsRequired();
         builder.Property(p => p.Puuid).IsRequired();
         builder.Property(p => p.ChampionId).IsRequired();
+        builder.Property(p => p.ChampionName).IsRequired();
         builder.Property(p => p.TeamId).IsRequired();
         builder.Property(p => p.Role).HasConversion<string>().IsRequired();
         builder.Property(p => p.Win).IsRequired();

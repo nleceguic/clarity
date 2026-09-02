@@ -94,7 +94,7 @@ public sealed class MatchIngestionJobIntegrationTests(PostgresFixture fixture)
             Options.Create(new RiotApiOptions { ApiKey = "test-key", PlatformRegion = "euw1", ContinentalRegion = "europe" }));
 
         return new MatchIngestionJob(
-            riotClient, new AccountRepository(dbContext), new MatchRepository(dbContext),
+            riotClient, new AccountRepository(dbContext), new MatchRepository(dbContext), new ParticipantRepository(dbContext),
             new NoOpLimiter(), new MatchIngestionOptions(), NullLogger<MatchIngestionJob>.Instance);
     }
 

@@ -43,7 +43,7 @@ public sealed class MatchIngestionJobTests
         });
 
         return new MatchIngestionJob(
-            riotClient, accountRepository, matchRepository, new NoOpTokenBucketLimiter(),
+            riotClient, accountRepository, matchRepository, new FakeParticipantRepository(), new NoOpTokenBucketLimiter(),
             new MatchIngestionOptions(), NullLogger<MatchIngestionJob>.Instance);
     }
 

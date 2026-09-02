@@ -10,7 +10,7 @@ namespace Clarity.Persistence.Repositories;
 /// it lives here rather than in <c>Clarity.Domain</c> (same reasoning as <see cref="PlayerErrorRecord"/>).
 /// </summary>
 public sealed record PlayerMatchRecord(
-    Match Match, Guid ParticipantId, int ChampionId, Role Role, bool Win);
+    Match Match, Guid ParticipantId, int ChampionId, string ChampionName, Role Role, bool Win);
 
 public interface IMatchRepository
 {
@@ -63,6 +63,6 @@ public sealed class MatchRepository(ClarityDbContext dbContext) : IMatchReposito
          join participant in dbContext.Participants on account.Id equals participant.AccountId
          join match in dbContext.Matches on participant.MatchId equals match.Id
          orderby match.GameStartUtc descending
-         select new PlayerMatchRecord(match, participant.Id, participant.ChampionId, participant.Role, participant.Win))
+         select new PlayerMatchRecord(match, participant.Id, participant.ChampionId, participant.ChampionName, participant.Role, participant.Win))
         .ToListAsync(cancellationToken);
 }

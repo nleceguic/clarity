@@ -664,6 +664,11 @@ namespace Clarity.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("champion_id");
 
+                    b.Property<string>("ChampionName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("champion_name");
+
                     b.Property<Guid>("MatchId")
                         .HasColumnType("uuid")
                         .HasColumnName("match_id");
@@ -788,6 +793,14 @@ namespace Clarity.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("password_hash");
+
+                    b.Property<string>("PreferredLocale")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("en")
+                        .HasColumnName("preferred_locale");
 
                     b.HasKey("Id")
                         .HasName("pk_players");

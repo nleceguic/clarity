@@ -2,6 +2,7 @@
 using Clarity.Analysis.GameState.Json;
 using Clarity.Analysis.GameState.Models;
 using Clarity.Analysis.GameState.Models.Events;
+using Clarity.Api.Localization;
 using Clarity.Contracts.Matches;
 using Clarity.Domain.Entities;
 using Clarity.Persistence.Repositories;
@@ -31,7 +32,7 @@ public sealed class MatchesController(
         var response = records
             .Select(r => new MatchSummaryResponse(
                 r.Match.Id, r.Match.RiotMatchId, r.Match.GameStartUtc, r.Match.DurationSeconds,
-                r.Match.QueueId, r.ChampionId, r.Role.ToString(), r.Win))
+                r.Match.QueueId, r.ChampionId, r.ChampionName, r.Role.ToString(), r.Win))
             .ToList();
 
         return Ok(response);
@@ -58,7 +59,7 @@ public sealed class MatchesController(
 
         return Ok(new MatchDetailResponse(
             match.Id, match.RiotMatchId, match.GameVersion, match.GameStartUtc, match.DurationSeconds,
-            match.QueueId, participant.Id, participant.ChampionId, participant.TeamId, participant.Role.ToString(), participant.Win));
+            match.QueueId, participant.Id, participant.ChampionId, participant.ChampionName, participant.TeamId, participant.Role.ToString(), participant.Win));
     }
 
     [HttpGet("{id:guid}/timeline")]
@@ -83,7 +84,7 @@ public sealed class MatchesController(
         var reconstructed = await reconstructedTimelineRepository.GetByMatchIdAsync(id, cancellationToken);
         if (reconstructed is null)
         {
-            return Ok(new TimelineResponse(false, "This match's timeline has not been reconstructed yet.", null, null, null));
+            return Ok(new TimelineResponse(false, Messages.TimelineNotReconstructed(GetLocale()), null, null, null));
         }
 
         var series = JsonSerializer.Deserialize<IReadOnlyList<ParticipantFrameSeries>>(

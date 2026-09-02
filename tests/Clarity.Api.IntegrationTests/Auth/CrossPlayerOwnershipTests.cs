@@ -62,6 +62,7 @@ public sealed class CrossPlayerOwnershipTests(PostgresFixture fixture)
             AccountId = account.Id,
             Puuid = account.Puuid,
             ChampionId = 64,
+            ChampionName = "Lee Sin",
             TeamId = 100,
             Role = Role.Jungle,
             Win = true,

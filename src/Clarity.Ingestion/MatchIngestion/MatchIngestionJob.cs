@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using Clarity.Domain.Entities;
+using Clarity.Domain.Enums;
 using Clarity.Ingestion.Observability;
 using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
@@ -14,6 +15,7 @@ public sealed class MatchIngestionJob(
     IRiotApiClient riotApiClient,
     IAccountRepository accountRepository,
     IMatchRepository matchRepository,
+    IParticipantRepository participantRepository,
     ITokenBucketLimiter rateLimiter,
     MatchIngestionOptions options,
     ILogger<MatchIngestionJob> logger) : IMatchIngestionJob
@@ -64,6 +66,7 @@ public sealed class MatchIngestionJob(
         var ingested = 0;
         var skippedNonRanked = 0;
         var skippedNotFound = 0;
+        var newlyIngestedMatchIds = new List<Guid>();
 
         foreach (var matchId in newMatchIds)
         {
@@ -123,11 +126,48 @@ public sealed class MatchIngestionJob(
             var rawTimelineJson = JsonSerializer.Serialize(timelineDto, RiotApiJsonOptions.Default);
 
             await matchRepository.AddAsync(match, rawMatchJson, rawTimelineJson, cancellationToken);
+
+            var ownParticipant = matchDto.Info.Participants.SingleOrDefault(p => p.Puuid == account.Puuid);
+            if (ownParticipant is null)
+            {
+                logger.LogWarning(
+                    "Match {MatchId} has no participant matching account {AccountId}'s PUUID — skipping participant linkage.",
+                    matchId, accountId);
+            }
+            else
+            {
+                await participantRepository.AddAsync(new Participant
+                {
+                    Id = Guid.CreateVersion7(),
+                    MatchId = match.Id,
+                    AccountId = accountId,
+                    Puuid = ownParticipant.Puuid,
+                    ChampionId = ownParticipant.ChampionId,
+                    ChampionName = ownParticipant.ChampionName,
+                    TeamId = ownParticipant.TeamId,
+                    Role = ParseRole(ownParticipant.TeamPosition),
+                    Win = ownParticipant.Win,
+                }, cancellationToken);
+            }
+
+            newlyIngestedMatchIds.Add(match.Id);
             ingested++;
         }
 
-        return new MatchIngestionResult(candidateMatchIds.Count, ingested, existingIds.Count, skippedNonRanked, skippedNotFound);
+        return new MatchIngestionResult(
+            candidateMatchIds.Count, ingested, existingIds.Count, skippedNonRanked, skippedNotFound, newlyIngestedMatchIds);
     }
+
+    /// <summary>Maps Riot's <c>teamPosition</c> string (TOP/JUNGLE/MIDDLE/BOTTOM/UTILITY) to the domain <see cref="Role"/> enum.</summary>
+    private static Role ParseRole(string teamPosition) => teamPosition.ToUpperInvariant() switch
+    {
+        "TOP" => Role.Top,
+        "JUNGLE" => Role.Jungle,
+        "MIDDLE" => Role.Middle,
+        "BOTTOM" => Role.Bottom,
+        "UTILITY" => Role.Support,
+        _ => Role.Jungle,
+    };
 
     /// <summary>Post-11.20 patches report GameDuration in seconds when GameEndTimestamp is present; earlier patches report milliseconds (Phase 4's MatchInfoDto doc comment).</summary>
     private static int ResolveDurationSeconds(MatchInfoDto info) =>
