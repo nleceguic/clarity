@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Clarity.Analysis.Decisions;
 using Clarity.Analysis.Errors;
 using Clarity.Analysis.GameState;

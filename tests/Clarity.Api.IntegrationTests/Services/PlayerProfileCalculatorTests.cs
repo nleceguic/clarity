@@ -1,4 +1,4 @@
-using Clarity.Api.IntegrationTests.Fakes;
+﻿using Clarity.Api.IntegrationTests.Fakes;
 using Clarity.Api.Services;
 using Clarity.Domain.Entities;
 using Clarity.Persistence.Repositories;
@@ -35,8 +35,11 @@ public sealed class PlayerProfileCalculatorTests(PostgresFixture fixture)
         {
             setupContext.Players.Add(new Player
             {
-                Id = playerId, DisplayName = "Profile Calculator Test Player",
-                Email = $"profile-calc-test-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow,
+                Id = playerId,
+                DisplayName = "Profile Calculator Test Player",
+                Email = $"profile-calc-test-{Guid.NewGuid()}@test.clarity.dev",
+                PasswordHash = "test-hash",
+                CreatedAtUtc = DateTimeOffset.UtcNow,
             });
             await setupContext.SaveChangesAsync();
         }

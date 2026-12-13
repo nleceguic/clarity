@@ -29,7 +29,8 @@ except `.env.example` itself).
 host ports at all (works unmodified on a production host, where nothing should be exposed by
 default) — these three only take effect via `docker-compose.override.yml`, which `docker compose up`
 auto-loads alongside the base file for local development. `docker-compose.prod.yml` only republishes
-`API_PORT`.
+`API_PORT`. Each value is passed straight to a Compose port mapping, so it can include a host IP
+(`127.0.0.1:5432`) to publish on loopback only instead of every interface.
 
 **Computed, not set directly:** the api/worker processes read `ConnectionStrings__Default` and
 `Redis__ConnectionString` (below), but neither is a raw `.env` variable — docker-compose composes

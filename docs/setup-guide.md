@@ -26,6 +26,20 @@ key to bring the stack up and look around with fixture data (see step 4). See
 `docs/environment-variables.md` for what every variable means and when you'll actually need a real
 value.
 
+On a host with a public IP or other Docker stacks, change two things before step 2. Docker-published
+ports bypass the host firewall, and the defaults publish on every interface under the project name
+`infrastructure` (the directory name):
+
+```bash
+COMPOSE_PROJECT_NAME=clarity
+POSTGRES_PORT=127.0.0.1:5432
+REDIS_PORT=127.0.0.1:6379
+API_PORT=127.0.0.1:8080
+```
+
+Likewise, run the frontend with `npx next dev -H 127.0.0.1` there; `npm run dev` listens on all
+interfaces.
+
 ## 2. Start the backend stack
 
 ```bash

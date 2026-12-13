@@ -1,4 +1,4 @@
-using Clarity.Api.Services;
+﻿using Clarity.Api.Services;
 using Clarity.ChampionAdvisor.Models;
 
 namespace Clarity.Api.IntegrationTests.Fakes;

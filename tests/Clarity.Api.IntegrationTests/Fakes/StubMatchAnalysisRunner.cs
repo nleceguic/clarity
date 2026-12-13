@@ -1,4 +1,4 @@
-using Clarity.Api.Services;
+﻿using Clarity.Api.Services;
 
 namespace Clarity.Api.IntegrationTests.Fakes;
 

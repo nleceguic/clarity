@@ -44,7 +44,8 @@ git clone <this-repository-url>
 cd clarity
 cp infrastructure/.env.example infrastructure/.env
 # Edit infrastructure/.env — at minimum, drop in a real RIOT_API_KEY if you intend to link a real
-# account; the other defaults work as-is for a local instance.
+# account; the other defaults work as-is on a single-user workstation. On a host with a public IP
+# or other Docker stacks, bind the ports to 127.0.0.1 first (docs/setup-guide.md, step 1).
 cd infrastructure
 docker compose up -d --build
 ```
