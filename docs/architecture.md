@@ -24,9 +24,8 @@ Clarity.Worker            Hangfire background process — recurring ingestion + 
 ```
 
 `frontend/` (Next.js 16 App Router) talks to `Clarity.Api` over REST/JSON. `desktop/` (a lightweight
-.NET tray application, `ClarityAgent`) is the Phase 17 replay-deep-link agent — it exists on disk as
-working code but is **not yet part of `Clarity.sln`** or committed to this repository; treat it as a
-separate, standalone project until that changes.
+.NET tray application, `ClarityAgent`) is the Phase 17 replay-deep-link agent — it is committed to this
+repository but is **not part of `Clarity.sln`**; build and test it as a separate, standalone project.
 
 ## Enforced module boundaries
 
