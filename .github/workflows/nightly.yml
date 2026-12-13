@@ -66,9 +66,12 @@ jobs:
       # The design-time factory's fallback connection string (localhost:5432, clarity/clarity/changeme)
       # matches docker-compose's own defaults exactly — see src/Clarity.Persistence/ClarityDbContextFactory.cs.
       # Installed and invoked in the same step so PATH (~/.dotnet/tools) is guaranteed current.
+      # dotnet-ef needs restored packages to build the design-time context (NETSDK1004 otherwise),
+      # and must match the project's EF Core version: the latest dotnet-ef cannot load a net9.0 context.
       - name: Apply EF Core migrations
         run: |
-          dotnet tool install --global dotnet-ef
+          dotnet restore Clarity.sln
+          dotnet tool install --global dotnet-ef --version 9.0.19
           ~/.dotnet/tools/dotnet-ef database update --project src/Clarity.Persistence
 
       - name: Install frontend dependencies
