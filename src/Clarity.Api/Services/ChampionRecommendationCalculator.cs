@@ -1,4 +1,4 @@
-using Clarity.ChampionAdvisor;
+﻿using Clarity.ChampionAdvisor;
 using Clarity.Domain.Entities;
 using Clarity.Domain.ValueObjects;
 using Clarity.Persistence.Repositories;

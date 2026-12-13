@@ -1,4 +1,4 @@
-namespace Clarity.Api.Localization;
+﻿namespace Clarity.Api.Localization;
 
 /// <summary>
 /// Every server-generated, user-facing sentence the API returns directly (never AI-generated prose —
