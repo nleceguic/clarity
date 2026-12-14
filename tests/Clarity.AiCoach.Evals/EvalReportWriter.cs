@@ -2,15 +2,26 @@
 
 namespace Clarity.AiCoach.Evals;
 
-/// <summary>Writes the eval run to a tracked file (Phase 15 step 7: "visible as an artifact over time, not just a CI green/red signal") — committed alongside the source, overwritten on each run.</summary>
+/// <summary>
+/// Writes the eval run to a tracked file (Phase 15 step 7: "visible as an artifact over time, not just a
+/// CI green/red signal") — committed alongside the source. The file is only rewritten when the results
+/// differ from the ones already in it, so a run with identical results leaves the working tree clean
+/// instead of changing just the "Generated:" timestamp.
+/// </summary>
 public static class EvalReportWriter
 {
-    public static void Write(IReadOnlyList<EvalResult> results, string filePath)
+    private const string GeneratedPrefix = "Generated: ";
+
+    /// <summary>Returns true if the file was written, false if it already held the same results.</summary>
+    public static bool Write(IReadOnlyList<EvalResult> results, string filePath) =>
+        Write(results, filePath, DateTimeOffset.UtcNow);
+
+    public static bool Write(IReadOnlyList<EvalResult> results, string filePath, DateTimeOffset generatedAt)
     {
         var sb = new StringBuilder();
         sb.AppendLine("# AI Coach Eval Report");
         sb.AppendLine();
-        sb.AppendLine($"Generated: {DateTimeOffset.UtcNow:u}");
+        sb.AppendLine($"{GeneratedPrefix}{generatedAt:u}");
         sb.AppendLine();
         sb.AppendLine($"Mode: {(results.Count > 0 ? results[0].Mode : "n/a")}");
         sb.AppendLine();
@@ -44,12 +55,22 @@ public static class EvalReportWriter
             sb.AppendLine();
         }
 
+        var content = sb.ToString();
+        if (File.Exists(filePath) && WithoutTimestamp(File.ReadAllText(filePath)) == WithoutTimestamp(content))
+        {
+            return false;
+        }
+
         var directory = Path.GetDirectoryName(filePath);
         if (!string.IsNullOrEmpty(directory))
         {
             Directory.CreateDirectory(directory);
         }
 
-        File.WriteAllText(filePath, sb.ToString());
+        File.WriteAllText(filePath, content);
+        return true;
     }
+
+    private static string WithoutTimestamp(string report) =>
+        string.Join('\n', report.ReplaceLineEndings("\n").Split('\n').Where(line => !line.StartsWith(GeneratedPrefix, StringComparison.Ordinal)));
 }
