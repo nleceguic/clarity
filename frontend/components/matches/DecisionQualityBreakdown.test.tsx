@@ -19,6 +19,7 @@ function decision(qualityLevel: DecisionPointResponse["qualityLevel"]): Decision
     alternatives: [],
     errors: [],
     strengths: [],
+    knowledgeSnapshot: { timestampMs: 0, isAvailable: false, unavailableReason: "NoKnowledgeStatesPersisted", enemyJungler: null, enemySummonerSpells: [], observations: [] },
   };
 }
 

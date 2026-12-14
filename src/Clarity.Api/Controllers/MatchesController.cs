@@ -5,6 +5,7 @@ using Clarity.Analysis.GameState.Models.Events;
 using Clarity.Api.Localization;
 using Clarity.Contracts.Matches;
 using Clarity.Domain.Entities;
+using Clarity.Domain.Knowledge;
 using Clarity.Persistence.Repositories;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,7 +19,8 @@ public sealed class MatchesController(
     IParticipantRepository participantRepository,
     IReconstructedTimelineRepository reconstructedTimelineRepository,
     IDecisionPointRepository decisionPointRepository,
-    IInsightRepository insightRepository) : ClarityControllerBase
+    IInsightRepository insightRepository,
+    IPlayerKnowledgeStateRepository knowledgeStateRepository) : ClarityControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetMatches(CancellationToken cancellationToken)
@@ -106,6 +108,7 @@ public sealed class MatchesController(
     }
 
     [HttpGet("{id:guid}/decisions")]
+    [ProducesResponseType<IReadOnlyList<DecisionPointResponse>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDecisions(Guid id, CancellationToken cancellationToken)
     {
         if (!TryGetCallerPlayerId(out var playerId))
@@ -125,7 +128,14 @@ public sealed class MatchesController(
         }
 
         var aggregates = await decisionPointRepository.GetAggregatesByParticipantIdAsync(participant.Id, cancellationToken);
-        var response = aggregates.Select(ToDecisionPointResponse).ToList();
+        var knowledgeRows = await knowledgeStateRepository.GetByParticipantAtTimestampsAsync(
+            participant.Id, aggregates.Select(a => a.DecisionPoint.TimestampMs).ToList(), cancellationToken);
+        var rowsByTimestamp = knowledgeRows.ToLookup(r => r.TimestampMs);
+
+        var response = aggregates
+            .Select(a => ToDecisionPointResponse(
+                a, KnowledgeSnapshotBuilder.Build(a.DecisionPoint.TimestampMs, rowsByTimestamp[a.DecisionPoint.TimestampMs])))
+            .ToList();
         return Ok(response);
     }
 
@@ -181,7 +191,7 @@ public sealed class MatchesController(
     private IActionResult NotYourMatch(Guid id) =>
         Problem(statusCode: StatusCodes.Status403Forbidden, title: "Not your match", detail: $"Match '{id}' exists, but none of your linked accounts participated in it.");
 
-    private static DecisionPointResponse ToDecisionPointResponse(DecisionPointAggregate aggregate)
+    private static DecisionPointResponse ToDecisionPointResponse(DecisionPointAggregate aggregate, KnowledgeSnapshot knowledge)
     {
         var decisionPoint = aggregate.DecisionPoint;
         return new DecisionPointResponse(
@@ -197,8 +207,26 @@ public sealed class MatchesController(
             aggregate.Decision is null ? null : new ActionResponse(aggregate.Decision.ActionDescription, aggregate.Decision.ActionTimestampMs),
             aggregate.Alternatives.Select(a => new AlternativeResponse(a.Description, a.CounterfactualValue, a.Confidence.Value)).ToList(),
             aggregate.Errors.Select(e => new DecisionErrorResponse(e.TaxonomyCode.ToString(), e.Severity, e.ProbableCause, e.Confidence.Value)).ToList(),
-            aggregate.Strengths.Select(s => new DecisionStrengthResponse(s.Category, s.Confidence.Value)).ToList());
+            aggregate.Strengths.Select(s => new DecisionStrengthResponse(s.Category, s.Confidence.Value)).ToList(),
+            ToKnowledgeSnapshotResponse(knowledge));
     }
+
+    private static KnowledgeSnapshotResponse ToKnowledgeSnapshotResponse(KnowledgeSnapshot snapshot) => new(
+        snapshot.TimestampMs,
+        snapshot.IsAvailable,
+        snapshot.UnavailableReason,
+        snapshot.EnemyJungler is { } jungler
+            ? new EnemyJunglerKnowledgeResponse(
+                jungler.ObservationId, jungler.State.ToString(), jungler.Source?.ToString(), jungler.Confidence?.Value,
+                jungler.LastSeenTimestampMs, jungler.LastSeenRegion, jungler.SecondsSinceLastSeen)
+            : null,
+        snapshot.EnemySummonerSpells
+            .Select(s => new SummonerSpellKnowledgeResponse(
+                s.ObservationId, s.Spell, s.State.ToString(), s.Source.ToString(), s.Confidence.Value, s.SecondsUntilReady))
+            .ToList(),
+        snapshot.Observations
+            .Select(o => new KnowledgeObservationResponse(o.Id, o.Subject, o.State.ToString(), o.Source.ToString(), o.Confidence.Value))
+            .ToList());
 
     /// <summary>
     /// Re-serializes one already-typed normalized event by its concrete runtime type — this

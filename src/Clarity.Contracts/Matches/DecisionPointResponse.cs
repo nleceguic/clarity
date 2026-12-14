@@ -6,6 +6,7 @@
 /// property per the "never a bare probability" rule; this MVP schema tracks one overall classification
 /// confidence per decision point (<c>DecisionPoint.Confidence</c>), so both pairs currently carry the
 /// same underlying value — documented rather than fabricating two independent numbers.
+/// <see cref="KnowledgeSnapshot"/> is always present; see <see cref="KnowledgeSnapshotResponse.IsAvailable"/>.
 /// </summary>
 public sealed record DecisionPointResponse(
     Guid Id,
@@ -20,7 +21,8 @@ public sealed record DecisionPointResponse(
     ActionResponse? Action,
     IReadOnlyList<AlternativeResponse> Alternatives,
     IReadOnlyList<DecisionErrorResponse> Errors,
-    IReadOnlyList<DecisionStrengthResponse> Strengths);
+    IReadOnlyList<DecisionStrengthResponse> Strengths,
+    KnowledgeSnapshotResponse KnowledgeSnapshot);
 
 public sealed record ActionResponse(string Description, long TimestampMs);
 

@@ -381,7 +381,33 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DecisionPointResponse"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DecisionPointResponse"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DecisionPointResponse"
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -534,6 +560,38 @@
   },
   "components": {
     "schemas": {
+      "ActionResponse": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "timestampMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AlternativeResponse": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "counterfactualValue": {
+            "type": "number",
+            "format": "double"
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
       "AskCoachRequest": {
         "type": "object",
         "properties": {
@@ -555,6 +613,209 @@
           "preventionRuleId": {
             "type": "string",
             "format": "uuid"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DecisionErrorResponse": {
+        "type": "object",
+        "properties": {
+          "taxonomyCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "severity": {
+            "type": "string",
+            "nullable": true
+          },
+          "probableCause": {
+            "type": "string",
+            "nullable": true
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DecisionPointResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "timestampMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "type": {
+            "type": "string",
+            "nullable": true
+          },
+          "observableScore": {
+            "type": "number",
+            "format": "double"
+          },
+          "observableScoreConfidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "trueStateScore": {
+            "type": "number",
+            "format": "double"
+          },
+          "trueStateScoreConfidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "qualityLevel": {
+            "type": "string",
+            "nullable": true
+          },
+          "qualityConfidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "action": {
+            "$ref": "#/components/schemas/ActionResponse"
+          },
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AlternativeResponse"
+            },
+            "nullable": true
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionErrorResponse"
+            },
+            "nullable": true
+          },
+          "strengths": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DecisionStrengthResponse"
+            },
+            "nullable": true
+          },
+          "knowledgeSnapshot": {
+            "$ref": "#/components/schemas/KnowledgeSnapshotResponse"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DecisionStrengthResponse": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EnemyJunglerKnowledgeResponse": {
+        "type": "object",
+        "properties": {
+          "observationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "lastSeenTimestampMs": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "lastSeenRegion": {
+            "type": "string",
+            "nullable": true
+          },
+          "secondsSinceLastSeen": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnowledgeObservationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "additionalProperties": false
+      },
+      "KnowledgeSnapshotResponse": {
+        "type": "object",
+        "properties": {
+          "timestampMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "isAvailable": {
+            "type": "boolean"
+          },
+          "unavailableReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "enemyJungler": {
+            "$ref": "#/components/schemas/EnemyJunglerKnowledgeResponse"
+          },
+          "enemySummonerSpells": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummonerSpellKnowledgeResponse"
+            },
+            "nullable": true
+          },
+          "observations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeObservationResponse"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -634,6 +895,37 @@
         "properties": {
           "locale": {
             "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "SummonerSpellKnowledgeResponse": {
+        "type": "object",
+        "properties": {
+          "observationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "spell": {
+            "type": "string",
+            "nullable": true
+          },
+          "state": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "type": "string",
+            "nullable": true
+          },
+          "confidence": {
+            "type": "number",
+            "format": "double"
+          },
+          "secondsUntilReady": {
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           }
         },
