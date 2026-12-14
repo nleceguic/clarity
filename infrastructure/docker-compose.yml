@@ -58,6 +58,7 @@ services:
       Redis__ConnectionString: "redis:6379"
       RIOT_API_KEY: "${RIOT_API_KEY:-RGAPI-00000000-0000-0000-0000-000000000000}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-sk-ant-00000000000000000000000000000000000000000000}"
+      KnowledgeBackfill__RunOnStartup: "${KNOWLEDGE_BACKFILL_ON_STARTUP:-false}"
 
 volumes:
   postgres-data:

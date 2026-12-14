@@ -24,6 +24,7 @@ except `.env.example` itself).
 | `ANTHROPIC_API_KEY` | **Required** | Anthropic API key for the AI Coach — both processes throw on startup if unset | `sk-ant-00000000000000000000000000000000000000000000` |
 | `JWT_SIGNING_KEY` | **Required** | HMAC-SHA256 signing key for access/refresh tokens (Phase 18) — the api process throws on startup if unset. Generate a real one for any non-local deployment: `openssl rand -base64 48` | `CHANGE_ME_INSECURE_DEV_ONLY_SIGNING_KEY_1234567890` |
 | `FRONTEND_ORIGIN` | Optional (default `http://localhost:3000`) | The one origin the API's CORS policy allows | `http://localhost:3000` |
+| `KNOWLEDGE_BACKFILL_ON_STARTUP` | Optional (default `false`) | Passed to the worker as `KnowledgeBackfill__RunOnStartup`: when `true`, the worker runs the decision knowledge backfill once at startup (see the tunables table below) | `false` |
 
 **Where `POSTGRES_PORT`/`REDIS_PORT`/`API_PORT` apply:** the base `docker-compose.yml` publishes no
 host ports at all (works unmodified on a production host, where nothing should be exposed by
@@ -44,6 +45,7 @@ never meant to be reached from outside the compose network. Don't add either to 
 | `ConnectionStrings:Default` | `ConnectionStrings__Default` | docker-compose, computed from `POSTGRES_*` |
 | `Redis:ConnectionString` | `Redis__ConnectionString` | docker-compose, hardcoded to `redis:6379` |
 | `Cors:AllowedOrigins:0` | `Cors__AllowedOrigins__0` | docker-compose, from `FRONTEND_ORIGIN` |
+| `KnowledgeBackfill:RunOnStartup` | `KnowledgeBackfill__RunOnStartup` | docker-compose (worker), from `KNOWLEDGE_BACKFILL_ON_STARTUP` |
 
 ## Backend — optional tunables (appsettings.json only, no `.env` variable)
 
