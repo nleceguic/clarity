@@ -15,8 +15,8 @@ también en los timestamps de decisión, no solo en los de cada minuto.
 Las partidas analizadas **antes** de B1 no tienen esas filas, así que sus decisiones devuelven
 `isAvailable: false` (`unavailableReason: "NoKnowledgeStatesPersisted"`). El backfill las rellena.
 
-Reanalizar esas partidas no sirve: el pipeline añade filas sin borrar las anteriores y duplicaría
-decisiones, errores y strengths.
+Reanalizar esas partidas no sirve: el pipeline no toca a un participante que ya tiene filas de
+conocimiento o decisiones (PR #7), así que no las rellena.
 
 ### Qué hace
 
