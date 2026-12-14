@@ -2,6 +2,7 @@
 using Clarity.Analysis.GameState.Models.Events;
 using Clarity.Analysis.Knowledge.Models;
 using Clarity.Domain.Enums;
+using Clarity.Domain.Knowledge;
 using Clarity.Domain.ValueObjects;
 
 namespace Clarity.Analysis.Knowledge;
@@ -22,8 +23,8 @@ public sealed class PlayerKnowledgeEngine : IPlayerKnowledgeEngine
 {
     public static readonly EngineVersion CurrentEngineVersion = new(1, 0, 0);
 
-    public const string EnemyJunglerPositionSubject = "ENEMY_JUNGLER_POSITION";
-    public const string EnemyWardNearbySubject = "ENEMY_WARD_NEARBY";
+    public const string EnemyJunglerPositionSubject = KnowledgeSubjects.EnemyJunglerPosition;
+    public const string EnemyWardNearbySubject = KnowledgeSubjects.EnemyWardNearby;
 
     private static readonly IReadOnlyDictionary<int, SummonerSpell> SpellsById =
         Enum.GetValues<SummonerSpell>().ToDictionary(s => (int)s);
@@ -116,7 +117,7 @@ public sealed class PlayerKnowledgeEngine : IPlayerKnowledgeEngine
         return new KnowledgeObservation
         {
             Timestamp = timestamp,
-            Subject = $"ENEMY_JUNGLER_{spell.ToString().ToUpperInvariant()}",
+            Subject = KnowledgeSubjects.EnemyJunglerSpell(spell.ToString()),
             Observation = new ObservationState(spellState.State, source, new Confidence(confidence)),
             Details = new Dictionary<string, object?>
             {
