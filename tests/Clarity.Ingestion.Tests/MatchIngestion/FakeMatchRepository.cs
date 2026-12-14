@@ -20,6 +20,9 @@ internal sealed class FakeMatchRepository : IMatchRepository
         return Task.FromResult(riotMatchIds.Where(existingIds.Contains).ToHashSet());
     }
 
+    public Task<string?> GetRawMatchJsonAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(AddedMatches.Where(a => a.Match.Id == matchId).Select(a => (string?)a.RawMatchJson).SingleOrDefault());
+
     public Task AddAsync(
         Match match, string rawMatchJson, string rawTimelineJson, CancellationToken cancellationToken = default)
     {

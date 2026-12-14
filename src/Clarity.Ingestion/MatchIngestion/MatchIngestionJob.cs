@@ -136,27 +136,86 @@ public sealed class MatchIngestionJob(
             }
             else
             {
-                await participantRepository.AddAsync(new Participant
-                {
-                    Id = Guid.CreateVersion7(),
-                    MatchId = match.Id,
-                    AccountId = accountId,
-                    Puuid = ownParticipant.Puuid,
-                    ChampionId = ownParticipant.ChampionId,
-                    ChampionName = ownParticipant.ChampionName,
-                    TeamId = ownParticipant.TeamId,
-                    Role = ParseRole(ownParticipant.TeamPosition),
-                    Win = ownParticipant.Win,
-                }, cancellationToken);
+                await participantRepository.AddAsync(BuildParticipant(match.Id, accountId, ownParticipant), cancellationToken);
             }
 
             newlyIngestedMatchIds.Add(match.Id);
             ingested++;
         }
 
+        var linkedExistingMatchIds = await LinkExistingMatchesAsync(account, existingIds, cancellationToken);
+
         return new MatchIngestionResult(
-            candidateMatchIds.Count, ingested, existingIds.Count, skippedNonRanked, skippedNotFound, newlyIngestedMatchIds);
+            candidateMatchIds.Count, ingested, existingIds.Count, skippedNonRanked, skippedNotFound,
+            newlyIngestedMatchIds, linkedExistingMatchIds);
     }
+
+    /// <summary>
+    /// A match is stored once, by whichever linked account ingested it first, with only that account's
+    /// participant row. When another linked account played in it too, this adds that account's row
+    /// from the stored raw JSON (no Riot API call), so the match also belongs to, and can be analyzed
+    /// for, that player.
+    /// </summary>
+    private async Task<IReadOnlyList<Guid>> LinkExistingMatchesAsync(
+        Account account, IEnumerable<string> existingRiotMatchIds, CancellationToken cancellationToken)
+    {
+        var linked = new List<Guid>();
+
+        foreach (var riotMatchId in existingRiotMatchIds)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var match = await matchRepository.GetByRiotMatchIdAsync(riotMatchId, cancellationToken);
+            if (match is null)
+            {
+                continue;
+            }
+
+            var participants = await participantRepository.GetByMatchIdAsync(match.Id, cancellationToken);
+            if (participants.Any(p => p.Puuid == account.Puuid))
+            {
+                continue;
+            }
+
+            var rawMatchJson = await matchRepository.GetRawMatchJsonAsync(match.Id, cancellationToken);
+            MatchDto? matchDto = null;
+            try
+            {
+                matchDto = rawMatchJson is null ? null : JsonSerializer.Deserialize<MatchDto>(rawMatchJson, RiotApiJsonOptions.Default);
+            }
+            catch (JsonException ex)
+            {
+                logger.LogWarning(ex, "Stored raw JSON for match {MatchId} failed to parse — not linking account {AccountId}.", riotMatchId, account.Id);
+            }
+
+            var ownParticipant = matchDto?.Info.Participants.SingleOrDefault(p => p.Puuid == account.Puuid);
+            if (ownParticipant is null)
+            {
+                logger.LogWarning(
+                    "Stored match {MatchId} has no usable participant data for account {AccountId} — not linking it.",
+                    riotMatchId, account.Id);
+                continue;
+            }
+
+            await participantRepository.AddAsync(BuildParticipant(match.Id, account.Id, ownParticipant), cancellationToken);
+            linked.Add(match.Id);
+        }
+
+        return linked;
+    }
+
+    private static Participant BuildParticipant(Guid matchId, Guid accountId, ParticipantDto ownParticipant) => new()
+    {
+        Id = Guid.CreateVersion7(),
+        MatchId = matchId,
+        AccountId = accountId,
+        Puuid = ownParticipant.Puuid,
+        ChampionId = ownParticipant.ChampionId,
+        ChampionName = ownParticipant.ChampionName,
+        TeamId = ownParticipant.TeamId,
+        Role = ParseRole(ownParticipant.TeamPosition),
+        Win = ownParticipant.Win,
+    };
 
     /// <summary>Maps Riot's <c>teamPosition</c> string (TOP/JUNGLE/MIDDLE/BOTTOM/UTILITY) to the domain <see cref="Role"/> enum.</summary>
     private static Role ParseRole(string teamPosition) => teamPosition.ToUpperInvariant() switch

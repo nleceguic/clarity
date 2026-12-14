@@ -18,6 +18,9 @@ public interface IMatchRepository
     Task<Match?> GetByRiotMatchIdAsync(string riotMatchId, CancellationToken cancellationToken = default);
     Task<HashSet<string>> GetExistingRiotMatchIdsAsync(IEnumerable<string> riotMatchIds, CancellationToken cancellationToken = default);
 
+    /// <summary>The match's stored raw Match-V5 JSON, or null if the match doesn't exist or has none.</summary>
+    Task<string?> GetRawMatchJsonAsync(Guid matchId, CancellationToken cancellationToken = default);
+
     /// <summary>Every match one of a player's linked accounts participated in, newest first — the source data for GET /api/v1/matches (Phase 14).</summary>
     Task<List<PlayerMatchRecord>> GetByPlayerIdAsync(Guid playerId, CancellationToken cancellationToken = default);
 
@@ -47,6 +50,12 @@ public sealed class MatchRepository(ClarityDbContext dbContext) : IMatchReposito
             .ToListAsync(cancellationToken);
         return [.. existing];
     }
+
+    public Task<string?> GetRawMatchJsonAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        dbContext.Matches
+            .Where(m => m.Id == matchId)
+            .Select(m => EF.Property<string?>(m, "RawMatchJson"))
+            .SingleOrDefaultAsync(cancellationToken);
 
     public async Task AddAsync(
         Match match, string rawMatchJson, string rawTimelineJson, CancellationToken cancellationToken = default)
