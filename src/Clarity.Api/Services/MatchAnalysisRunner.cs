@@ -90,21 +90,12 @@ public sealed class MatchAnalysisRunner(
                 continue;
             }
 
-            var observations = knowledgeEngine.DeriveKnowledgeStates(reconstructed, series.ParticipantId);
-            states.AddRange(observations.Select(observation => new PlayerKnowledgeState
-            {
-                Id = Guid.NewGuid(),
-                ParticipantId = participant.Id,
-                TimestampMs = (int)observation.Timestamp,
-                Subject = observation.Subject,
-                State = observation.Observation.State,
-                ValueJson = observation.Details is null ? null : JsonSerializer.Serialize(observation.Details),
-                Confidence = observation.Observation.Confidence,
-                Source = observation.Observation.Source,
-                EngineVersion = PlayerKnowledgeEngine.CurrentEngineVersion,
-            }));
-
             var candidates = decisionPointDetector.DetectDecisionPoints(reconstructed, series.ParticipantId, []);
+
+            var observations = knowledgeEngine.DeriveKnowledgeStates(
+                reconstructed, series.ParticipantId, KnowledgeStateRows.QueryTimestamps(series, candidates.Select(c => c.TimestampMs)));
+            states.AddRange(observations.Select(observation => KnowledgeStateRows.ToEntity(observation, participant.Id)));
+
             if (candidates.Count == 0)
             {
                 continue;

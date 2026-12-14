@@ -1,4 +1,6 @@
-﻿namespace Clarity.AiCoach.Context;
+﻿using Clarity.Domain.Knowledge;
+
+namespace Clarity.AiCoach.Context;
 
 /// <summary>
 /// Everything the AI Coach is allowed to see for one question (Spec §19.1: "only ever given
@@ -22,8 +24,18 @@ public sealed record CoachContext
         .. Strengths.Select(s => s.Id),
         .. TrainingGoals.Select(g => g.Id),
         .. Match?.Decisions.Select(d => d.Id) ?? [],
+        .. Match?.Decisions.SelectMany(d => KnowledgeIds(d.Knowledge)) ?? [],
         .. Match?.Insights.Select(i => i.Id) ?? [],
     ];
+
+    /// <summary>Each persisted knowledge row in a snapshot is citable by its row id; the jungler entry has none when no enemy jungler was identified.</summary>
+    private static IEnumerable<Guid> KnowledgeIds(KnowledgeSnapshot? snapshot) =>
+        snapshot is null
+            ? []
+            : snapshot.Observations.Select(o => o.Id)
+                .Concat(snapshot.EnemySummonerSpells.Select(s => s.ObservationId))
+                .Concat(snapshot.EnemyJungler?.ObservationId is { } junglerId ? [junglerId] : [])
+                .Distinct();
 }
 
 /// <summary>Background only — aggregate stats have no single natural "id" to cite (one row per player) and are not subject to the citation-checking rule.</summary>
@@ -49,8 +61,10 @@ public sealed record TrainingGoalContextItem(
 public sealed record MatchContext(
     Guid MatchId, bool Win, IReadOnlyList<DecisionContextItem> Decisions, IReadOnlyList<InsightContextItem> Insights);
 
+/// <summary><see cref="Knowledge"/> is what the player could know at the decision's timestamp, read from persisted knowledge rows (null only when the caller built the item without it).</summary>
 public sealed record DecisionContextItem(
     Guid Id, string Type, string? ActionDescription, string QualityLevel,
-    IReadOnlyList<string> ErrorTaxonomyCodes, IReadOnlyList<string> StrengthCategories);
+    IReadOnlyList<string> ErrorTaxonomyCodes, IReadOnlyList<string> StrengthCategories,
+    KnowledgeSnapshot? Knowledge = null);
 
 public sealed record InsightContextItem(Guid Id, string Summary, string Classification);

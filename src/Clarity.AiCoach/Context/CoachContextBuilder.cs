@@ -1,4 +1,5 @@
 ﻿using Clarity.Domain.Entities;
+using Clarity.Domain.Knowledge;
 using Clarity.Persistence.Repositories;
 
 namespace Clarity.AiCoach.Context;
@@ -29,7 +30,8 @@ public sealed class CoachContextBuilder(
     IAccountRepository accountRepository,
     IParticipantRepository participantRepository,
     IDecisionPointRepository decisionPointRepository,
-    IInsightRepository insightRepository) : ICoachContextBuilder
+    IInsightRepository insightRepository,
+    IPlayerKnowledgeStateRepository knowledgeStateRepository) : ICoachContextBuilder
 {
     /// <summary>How many of the player's most recent matches to pull real <see cref="Strength"/> rows from — an MVP prompt-size/cost control, not a correctness compromise (every item included is real).</summary>
     public const int MaxRecentMatchesForStrengthContext = 5;
@@ -147,6 +149,9 @@ public sealed class CoachContextBuilder(
         }
 
         var aggregates = await decisionPointRepository.GetAggregatesByParticipantIdAsync(mine.Id, cancellationToken);
+        var knowledgeRows = (await knowledgeStateRepository.GetByParticipantAtTimestampsAsync(
+            mine.Id, aggregates.Select(a => a.DecisionPoint.TimestampMs).ToList(), cancellationToken))
+            .ToLookup(r => r.TimestampMs);
         var decisions = aggregates
             .Select(a => new DecisionContextItem(
                 a.DecisionPoint.Id,
@@ -154,7 +159,8 @@ public sealed class CoachContextBuilder(
                 a.Decision?.ActionDescription,
                 a.DecisionPoint.Quality.Level.ToString(),
                 a.Errors.Select(e => e.TaxonomyCode.ToString()).ToList(),
-                a.Strengths.Select(s => s.Category).ToList()))
+                a.Strengths.Select(s => s.Category).ToList(),
+                KnowledgeSnapshotBuilder.Build(a.DecisionPoint.TimestampMs, knowledgeRows[a.DecisionPoint.TimestampMs])))
             .ToList();
 
         var insights = (await insightRepository.GetByParticipantIdAsync(mine.Id, cancellationToken))

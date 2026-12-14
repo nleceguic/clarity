@@ -1,6 +1,7 @@
 ﻿using Clarity.Analysis.GameState.Models;
 using Clarity.Analysis.GameState.Models.Events;
 using Clarity.Domain.Enums;
+using Clarity.Domain.Knowledge;
 
 namespace Clarity.Analysis.Knowledge;
 
@@ -11,7 +12,7 @@ namespace Clarity.Analysis.Knowledge;
 /// </summary>
 public static class JunglerTracker
 {
-    public const string PositionSubject = "ENEMY_JUNGLER_POSITION";
+    public const string PositionSubject = KnowledgeSubjects.EnemyJunglerPosition;
 
     public readonly record struct PositionKnowledge(KnowledgeState State, string? Region, long? LastSeenTimestamp, long? SecondsAgo);
 

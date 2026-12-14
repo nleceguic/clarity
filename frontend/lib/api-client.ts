@@ -182,6 +182,50 @@ export interface DecisionStrengthResponse {
   confidence: number;
 }
 
+// Clarity.Contracts/Matches/KnowledgeSnapshotResponse.cs — what the player could know at the decision's timestamp.
+export type KnowledgeState = "Observed" | "LastKnown" | "Inferred" | "Unknown";
+export type InformationSource = "Vision" | "Event" | "Teammate" | "Self" | "Inference";
+export type MapRegion = "TOP_LANE" | "RIVER" | "BOTTOM_LANE";
+
+export interface EnemyJunglerKnowledgeResponse {
+  observationId: string | null; // null only when no enemy jungler was identified (state is then "Unknown")
+  state: KnowledgeState;
+  source: InformationSource | null;
+  confidence: number | null;
+  lastSeenTimestampMs: number | null;
+  lastSeenRegion: MapRegion | null;
+  secondsSinceLastSeen: number | null;
+}
+
+export interface SummonerSpellKnowledgeResponse {
+  observationId: string;
+  spell: string; // e.g. "Flash"
+  state: KnowledgeState;
+  source: InformationSource;
+  confidence: number;
+  secondsUntilReady: number | null; // null whenever state is "Unknown"
+}
+
+export interface KnowledgeObservationResponse {
+  id: string;
+  subject: string; // e.g. "ENEMY_JUNGLER_POSITION", "ENEMY_WARD_NEARBY", "ENEMY_JUNGLER_FLASH"
+  state: KnowledgeState;
+  source: InformationSource;
+  confidence: number;
+}
+
+export type KnowledgeUnavailableReason = "NoKnowledgeStatesPersisted";
+
+// isAvailable=false means nothing was computed for that instant — distinct from a subject being "Unknown".
+export interface KnowledgeSnapshotResponse {
+  timestampMs: number;
+  isAvailable: boolean;
+  unavailableReason: KnowledgeUnavailableReason | null;
+  enemyJungler: EnemyJunglerKnowledgeResponse | null;
+  enemySummonerSpells: SummonerSpellKnowledgeResponse[];
+  observations: KnowledgeObservationResponse[];
+}
+
 export interface DecisionPointResponse {
   id: string;
   timestampMs: number;
@@ -196,6 +240,7 @@ export interface DecisionPointResponse {
   alternatives: AlternativeResponse[];
   errors: DecisionErrorResponse[];
   strengths: DecisionStrengthResponse[];
+  knowledgeSnapshot: KnowledgeSnapshotResponse;
 }
 
 // ---- GET /api/v1/matches/{id}/insights — Clarity.Contracts/Matches/InsightResponse.cs ----

@@ -4,6 +4,7 @@ using Clarity.AiCoach.Context;
 using Clarity.AiCoach.Guardrails;
 using Clarity.AiCoach.Observability;
 using Clarity.Domain.Entities;
+using Clarity.Domain.Knowledge;
 using Clarity.Persistence.Repositories;
 
 namespace Clarity.AiCoach;
@@ -144,6 +145,10 @@ public sealed class CoachService(
             {
                 sb.AppendLine(FormattableString.Invariant(
                     $"  - id={decision.Id} type={decision.Type} action={Quote(decision.ActionDescription)} quality={decision.QualityLevel} errors=[{string.Join(",", decision.ErrorTaxonomyCodes)}] strengths=[{string.Join(",", decision.StrengthCategories)}]"));
+                if (decision.Knowledge is { } knowledge)
+                {
+                    AppendKnowledge(sb, knowledge);
+                }
             }
 
             sb.AppendLine(match.Insights.Count == 0 ? "  Insights: none." : "  Insights:");
@@ -160,6 +165,55 @@ public sealed class CoachService(
 
         return sb.ToString();
     }
+
+    /// <summary>
+    /// What the player could know at the decision's timestamp (Spec §13). State Unknown means the player
+    /// could not have known it; an unavailable snapshot means nothing was computed for that instant.
+    /// </summary>
+    private static void AppendKnowledge(StringBuilder sb, KnowledgeSnapshot knowledge)
+    {
+        if (!knowledge.IsAvailable)
+        {
+            sb.AppendLine(FormattableString.Invariant(
+                $"    Player knowledge at {knowledge.TimestampMs}ms: unavailable (reason={knowledge.UnavailableReason})."));
+            return;
+        }
+
+        sb.AppendLine(FormattableString.Invariant(
+            $"    Player knowledge at {knowledge.TimestampMs}ms (what the player could know; state=Unknown means they could not know it):"));
+
+        var rendered = new HashSet<Guid>();
+        if (knowledge.EnemyJungler is { } jungler)
+        {
+            var id = jungler.ObservationId is { } junglerId ? junglerId.ToString() : "none (no enemy jungler identified; not citable)";
+            sb.AppendLine(FormattableString.Invariant(
+                $"    - id={id} subject={KnowledgeSubjects.EnemyJunglerPosition} state={jungler.State} source={jungler.Source?.ToString() ?? "null"} confidence={FormatConfidence(jungler.Confidence?.Value)} lastSeenTimestampMs={FormatNullable(jungler.LastSeenTimestampMs)} lastSeenRegion={jungler.LastSeenRegion ?? "null"} secondsSinceLastSeen={FormatNullable(jungler.SecondsSinceLastSeen)}"));
+            if (jungler.ObservationId is { } citedJunglerId)
+            {
+                rendered.Add(citedJunglerId);
+            }
+        }
+
+        foreach (var spell in knowledge.EnemySummonerSpells)
+        {
+            sb.AppendLine(FormattableString.Invariant(
+                $"    - id={spell.ObservationId} subject={KnowledgeSubjects.EnemyJunglerSpell(spell.Spell)} spell={spell.Spell} state={spell.State} source={spell.Source} confidence={spell.Confidence.Value:0.00} secondsUntilReady={FormatNullable(spell.SecondsUntilReady)}"));
+            rendered.Add(spell.ObservationId);
+        }
+
+        foreach (var observation in knowledge.Observations.Where(o => !rendered.Contains(o.Id)))
+        {
+            sb.AppendLine(FormattableString.Invariant(
+                $"    - id={observation.Id} subject={observation.Subject} state={observation.State} source={observation.Source} confidence={observation.Confidence.Value:0.00}"));
+        }
+    }
+
+    private static string FormatConfidence(decimal? value) =>
+        value is { } v ? v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "null";
+
+    private static string FormatNullable<T>(T? value)
+        where T : struct, IFormattable =>
+        value is { } v ? v.ToString(null, System.Globalization.CultureInfo.InvariantCulture) : "null";
 
     private static string Quote(string? value) => value is null ? "null" : $"\"{value.Replace("\"", "'", StringComparison.Ordinal)}\"";
 }

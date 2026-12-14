@@ -24,6 +24,7 @@ const gank: DecisionPointResponse = {
   alternatives: [],
   errors: [{ taxonomyCode: "GankError", severity: "Medium", probableCause: "No wave check.", confidence: 0.7 }],
   strengths: [],
+  knowledgeSnapshot: { timestampMs: 600000, isAvailable: false, unavailableReason: "NoKnowledgeStatesPersisted", enemyJungler: null, enemySummonerSpells: [], observations: [] },
 };
 
 describe("MatchTimeline", () => {

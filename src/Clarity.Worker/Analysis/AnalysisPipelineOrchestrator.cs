@@ -139,19 +139,15 @@ public sealed class AnalysisPipelineOrchestrator(
                 continue;
             }
 
-            var observations = knowledgeEngine.DeriveKnowledgeStates(reconstructed, series.ParticipantId);
-            states.AddRange(observations.Select(observation => new PlayerKnowledgeState
-            {
-                Id = Guid.NewGuid(),
-                ParticipantId = participant.Id,
-                TimestampMs = (int)observation.Timestamp,
-                Subject = observation.Subject,
-                State = observation.Observation.State,
-                ValueJson = observation.Details is null ? null : JsonSerializer.Serialize(observation.Details),
-                Confidence = observation.Observation.Confidence,
-                Source = observation.Observation.Source,
-                EngineVersion = PlayerKnowledgeEngine.CurrentEngineVersion,
-            }));
+            // Decision timestamps are persisted alongside frame boundaries so each decision point's
+            // knowledge snapshot is read back exactly as computed. The detector is pure, so running it
+            // here yields the same timestamps the decisions stage below persists.
+            var decisionTimestamps = decisionPointDetector
+                .DetectDecisionPoints(reconstructed, series.ParticipantId, [])
+                .Select(c => c.TimestampMs);
+            var observations = knowledgeEngine.DeriveKnowledgeStates(
+                reconstructed, series.ParticipantId, KnowledgeStateRows.QueryTimestamps(series, decisionTimestamps));
+            states.AddRange(observations.Select(observation => KnowledgeStateRows.ToEntity(observation, participant.Id)));
         }
 
         await knowledgeStateRepository.AddRangeAsync(states, cancellationToken);

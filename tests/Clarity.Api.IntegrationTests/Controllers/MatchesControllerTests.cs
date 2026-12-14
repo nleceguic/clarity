@@ -2,6 +2,8 @@
 using Clarity.Contracts.Matches;
 using Clarity.Domain.Entities;
 using Clarity.Domain.Enums;
+using Clarity.Domain.Knowledge;
+using Clarity.Domain.ValueObjects;
 using Clarity.Persistence.Repositories;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -20,7 +22,8 @@ public sealed class MatchesControllerTests(PostgresFixture fixture)
             new ParticipantRepository(dbContext),
             new ReconstructedTimelineRepository(dbContext),
             new DecisionPointRepository(dbContext),
-            new InsightRepository(dbContext))
+            new InsightRepository(dbContext),
+            new PlayerKnowledgeStateRepository(dbContext))
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
@@ -168,6 +171,125 @@ public sealed class MatchesControllerTests(PostgresFixture fixture)
         var okResult = Assert.IsType<OkObjectResult>(result);
         var response = Assert.IsAssignableFrom<IEnumerable<DecisionPointResponse>>(okResult.Value);
         Assert.Empty(response);
+    }
+
+    private static async Task<DecisionPoint> SeedDecisionPointAsync(Persistence.ClarityDbContext dbContext, Guid participantId, int timestampMs)
+    {
+        var decisionPoint = new DecisionPoint
+        {
+            Id = Guid.CreateVersion7(),
+            ParticipantId = participantId,
+            TimestampMs = timestampMs,
+            Type = DecisionPointType.Gank,
+            ObservableScore = new Confidence(0.4m),
+            TrueStateScore = new Confidence(0.2m),
+            Quality = new DecisionQuality(DecisionQualityLevel.Questionable, new Confidence(0.7m)),
+            Confidence = new Confidence(0.7m),
+            EngineVersion = new EngineVersion(1, 0, 0),
+        };
+        var decision = new Decision
+        {
+            Id = Guid.CreateVersion7(),
+            DecisionPointId = decisionPoint.Id,
+            ActionDescription = "Ganked top lane",
+            ActionTimestampMs = timestampMs,
+        };
+
+        await new DecisionPointRepository(dbContext).AddAggregateAsync(decisionPoint, decision, [], [], []);
+        return decisionPoint;
+    }
+
+    private static PlayerKnowledgeState KnowledgeRow(
+        Guid participantId, int timestampMs, string subject, KnowledgeState state, string? valueJson,
+        InformationSource source = InformationSource.Vision, decimal confidence = 1.0m) => new()
+        {
+            Id = Guid.CreateVersion7(),
+            ParticipantId = participantId,
+            TimestampMs = timestampMs,
+            Subject = subject,
+            State = state,
+            ValueJson = valueJson,
+            Confidence = new Confidence(confidence),
+            Source = source,
+            EngineVersion = new EngineVersion(1, 0, 0),
+        };
+
+    [Fact]
+    public async Task GetDecisions_WithPersistedKnowledge_ReturnsKnowledgeSnapshotPerDecision()
+    {
+        await using var seedContext = fixture.CreateDbContext();
+        var (player, _, match, participant) = await SeedOwnedMatchAsync(seedContext);
+        const int lastKnownAt = 1_218_000;
+        const int unknownAt = 300_500;
+        const int notMaterializedAt = 900_000;
+        await SeedDecisionPointAsync(seedContext, participant.Id, lastKnownAt);
+        await SeedDecisionPointAsync(seedContext, participant.Id, unknownAt);
+        await SeedDecisionPointAsync(seedContext, participant.Id, notMaterializedAt);
+
+        var jungler = KnowledgeRow(participant.Id, lastKnownAt, KnowledgeSubjects.EnemyJunglerPosition, KnowledgeState.LastKnown,
+            """{"region":"TOP_LANE","lastSeenTimestamp":1200000,"secondsAgo":18}""");
+        var flash = KnowledgeRow(participant.Id, lastKnownAt, "ENEMY_JUNGLER_FLASH", KnowledgeState.Unknown,
+            """{"spell":"Flash","secondsUntilReady":null}""");
+        var smite = KnowledgeRow(participant.Id, lastKnownAt, "ENEMY_JUNGLER_SMITE", KnowledgeState.Unknown,
+            """{"spell":"Smite","secondsUntilReady":null}""");
+        var ward = KnowledgeRow(participant.Id, lastKnownAt, KnowledgeSubjects.EnemyWardNearby, KnowledgeState.Unknown,
+            """{"nearbyWardCount":1}""");
+        var junglerUnknown = KnowledgeRow(participant.Id, unknownAt, KnowledgeSubjects.EnemyJunglerPosition, KnowledgeState.Unknown,
+            """{"region":null,"lastSeenTimestamp":null,"secondsAgo":null}""");
+        var frameRowBeforeNotMaterialized = KnowledgeRow(participant.Id, 840_000, KnowledgeSubjects.EnemyJunglerPosition, KnowledgeState.Observed,
+            """{"region":"RIVER","lastSeenTimestamp":840000,"secondsAgo":0}""");
+        await new PlayerKnowledgeStateRepository(seedContext).AddRangeAsync([jungler, flash, smite, ward, junglerUnknown, frameRowBeforeNotMaterialized]);
+
+        await using var dbContext = fixture.CreateDbContext();
+        var controller = BuildController(dbContext, player.Id);
+
+        var result = await controller.GetDecisions(match.Id, CancellationToken.None);
+
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        var response = Assert.IsAssignableFrom<IEnumerable<DecisionPointResponse>>(okResult.Value).ToList();
+        Assert.Equal([unknownAt, notMaterializedAt, lastKnownAt], response.Select(d => d.TimestampMs));
+
+        var unknownSnapshot = response[0].KnowledgeSnapshot;
+        Assert.True(unknownSnapshot.IsAvailable);
+        Assert.Equal(unknownAt, unknownSnapshot.TimestampMs);
+        var unknownJungler = Assert.IsType<EnemyJunglerKnowledgeResponse>(unknownSnapshot.EnemyJungler);
+        Assert.Equal(junglerUnknown.Id, unknownJungler.ObservationId);
+        Assert.Equal("Unknown", unknownJungler.State);
+        Assert.Equal("Vision", unknownJungler.Source);
+        Assert.Equal(1.0m, unknownJungler.Confidence);
+        Assert.Null(unknownJungler.LastSeenTimestampMs);
+        Assert.Null(unknownJungler.LastSeenRegion);
+        Assert.Null(unknownJungler.SecondsSinceLastSeen);
+        Assert.Equal(["Unknown"], unknownSnapshot.Observations.Select(o => o.State));
+
+        // A frame row 60s earlier exists, but it is never carried forward to the decision.
+        var notMaterialized = response[1].KnowledgeSnapshot;
+        Assert.False(notMaterialized.IsAvailable);
+        Assert.Equal(KnowledgeSnapshot.NoKnowledgeStatesPersisted, notMaterialized.UnavailableReason);
+        Assert.Null(notMaterialized.EnemyJungler);
+        Assert.Empty(notMaterialized.EnemySummonerSpells);
+        Assert.Empty(notMaterialized.Observations);
+
+        var lastKnown = response[2].KnowledgeSnapshot;
+        Assert.True(lastKnown.IsAvailable);
+        Assert.Null(lastKnown.UnavailableReason);
+        var lastKnownJungler = Assert.IsType<EnemyJunglerKnowledgeResponse>(lastKnown.EnemyJungler);
+        Assert.Equal(jungler.Id, lastKnownJungler.ObservationId);
+        Assert.Equal("LastKnown", lastKnownJungler.State);
+        Assert.Equal(1_200_000, lastKnownJungler.LastSeenTimestampMs);
+        Assert.Equal("TOP_LANE", lastKnownJungler.LastSeenRegion);
+        Assert.Equal(18, lastKnownJungler.SecondsSinceLastSeen);
+        Assert.Equal(
+            [(flash.Id, "Flash", "Unknown", (int?)null), (smite.Id, "Smite", "Unknown", (int?)null)],
+            lastKnown.EnemySummonerSpells.Select(s => (s.ObservationId, s.Spell, s.State, s.SecondsUntilReady)));
+        Assert.Equal(
+            [jungler.Id, ward.Id, flash.Id, smite.Id],
+            lastKnown.Observations.Select(o => o.Id));
+        Assert.All(lastKnown.Observations, o =>
+        {
+            Assert.Equal("Vision", o.Source);
+            Assert.Equal(1.0m, o.Confidence);
+        });
     }
 
     [Fact]
