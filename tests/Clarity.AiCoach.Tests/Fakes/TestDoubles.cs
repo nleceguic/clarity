@@ -24,12 +24,15 @@ internal sealed class QueueingAnthropicClient(params AnthropicResult[] responses
 
     public List<string> SystemPromptsReceived { get; } = [];
 
+    public List<string> UserMessagesReceived { get; } = [];
+
     public int CallCount { get; private set; }
 
     public Task<AnthropicResult> SendMessageAsync(string systemPrompt, string userMessage, CancellationToken cancellationToken = default)
     {
         CallCount++;
         SystemPromptsReceived.Add(systemPrompt);
+        UserMessagesReceived.Add(userMessage);
         return Task.FromResult(_responses.Dequeue());
     }
 }

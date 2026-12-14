@@ -1,4 +1,6 @@
-﻿using Clarity.Analysis.Decisions;
+﻿using Clarity.AiCoach.Context;
+using Clarity.AiCoach.Guardrails;
+using Clarity.Analysis.Decisions;
 using Clarity.Analysis.Errors;
 using Clarity.Analysis.GameState;
 using Clarity.Analysis.Knowledge;
@@ -8,6 +10,7 @@ using Clarity.Contracts.Matches;
 using Clarity.Domain.Entities;
 using Clarity.Domain.Enums;
 using Clarity.Domain.Knowledge;
+using Clarity.Persistence;
 using Clarity.Persistence.Repositories;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -18,8 +21,8 @@ namespace Clarity.Api.IntegrationTests.Services;
 
 /// <summary>
 /// Runs the real on-demand analysis pipeline over the Phase 9a decision fixture against Postgres, then
-/// reads the result back through the decisions endpoint: every decision point must carry the knowledge
-/// persisted at its exact timestamp.
+/// reads the result back through the decisions endpoint and the AI Coach context builder: every decision
+/// point must carry the knowledge persisted at its exact timestamp, and those row ids must be citable.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class DecisionKnowledgeSnapshotTests(PostgresFixture fixture)
@@ -163,4 +166,55 @@ public sealed class DecisionKnowledgeSnapshotTests(PostgresFixture fixture)
             Assert.All(snapshot.Observations, o => Assert.Contains(rows, r => r.Id == o.Id && r.TimestampMs == decision.TimestampMs));
         }
     }
+
+    [Fact]
+    public async Task CoachContext_MatchScoped_IncludesKnowledgeRowIdsAsCitableIds()
+    {
+        var (player, match, _) = await SeedAndAnalyzeAsync();
+
+        await using var dbContext = fixture.CreateDbContext();
+        var builder = BuildCoachContextBuilder(dbContext);
+
+        var context = await builder.BuildAsync(player.Id, match.Id);
+
+        var matchContext = Assert.IsType<MatchContext>(context.Match);
+        Assert.NotEmpty(matchContext.Decisions);
+        Assert.All(matchContext.Decisions, d => Assert.True(d.Knowledge?.IsAvailable));
+
+        var junglerId = matchContext.Decisions[0].Knowledge!.EnemyJungler!.ObservationId!.Value;
+        var flashId = matchContext.Decisions[0].Knowledge!.EnemySummonerSpells[0].ObservationId;
+        Assert.Contains(junglerId, context.AllCitableIds);
+        Assert.Contains(flashId, context.AllCitableIds);
+
+        var allowed = context.AllCitableIds.ToHashSet();
+        Assert.True(ClaimVerifier.Verify($"You could not have known where the enemy jungler was [cite:{junglerId}].", allowed).IsValid);
+        Assert.False(ClaimVerifier.Verify($"The enemy jungler was top side [cite:{Guid.NewGuid()}].", allowed).IsValid);
+    }
+
+    [Fact]
+    public async Task CoachContext_NoMatchId_HasNoKnowledgeIds()
+    {
+        var (player, _, participant) = await SeedAndAnalyzeAsync();
+
+        await using var dbContext = fixture.CreateDbContext();
+        var rowIds = (await new PlayerKnowledgeStateRepository(dbContext).GetByParticipantAsync(participant.Id)).Select(r => r.Id).ToHashSet();
+
+        var context = await BuildCoachContextBuilder(dbContext).BuildAsync(player.Id, matchId: null);
+
+        Assert.Null(context.Match);
+        Assert.DoesNotContain(context.AllCitableIds, rowIds.Contains);
+    }
+
+    private static CoachContextBuilder BuildCoachContextBuilder(ClarityDbContext dbContext) => new(
+        new PlayerProfileRepository(dbContext),
+        new PatternRepository(dbContext),
+        new RootCauseRepository(dbContext),
+        new PreventionRuleRepository(dbContext),
+        new TrainingGoalRepository(dbContext),
+        new MatchRepository(dbContext),
+        new AccountRepository(dbContext),
+        new ParticipantRepository(dbContext),
+        new DecisionPointRepository(dbContext),
+        new InsightRepository(dbContext),
+        new PlayerKnowledgeStateRepository(dbContext));
 }
