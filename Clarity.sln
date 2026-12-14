@@ -41,6 +41,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Clarity.ChampionAdvisor.Tes
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Clarity.AiCoach.Tests", "tests\Clarity.AiCoach.Tests\Clarity.AiCoach.Tests.csproj", "{F324A93D-B330-4313-9A2C-AD27510E1121}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Clarity.Worker.IntegrationTests", "tests\Clarity.Worker.IntegrationTests\Clarity.Worker.IntegrationTests.csproj", "{F1230884-5906-4E42-835E-B3E2F15FD3B0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -255,6 +257,18 @@ Global
 		{F324A93D-B330-4313-9A2C-AD27510E1121}.Release|x64.Build.0 = Release|Any CPU
 		{F324A93D-B330-4313-9A2C-AD27510E1121}.Release|x86.ActiveCfg = Release|Any CPU
 		{F324A93D-B330-4313-9A2C-AD27510E1121}.Release|x86.Build.0 = Release|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Debug|x64.Build.0 = Debug|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Debug|x86.Build.0 = Debug|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Release|x64.ActiveCfg = Release|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Release|x64.Build.0 = Release|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Release|x86.ActiveCfg = Release|Any CPU
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -277,5 +291,6 @@ Global
 		{734CFAFA-2C91-4C56-BDC7-355FFE110907} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{AF18D08A-90E1-46B8-8B7F-07C184A6605D} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{F324A93D-B330-4313-9A2C-AD27510E1121} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{F1230884-5906-4E42-835E-B3E2F15FD3B0} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

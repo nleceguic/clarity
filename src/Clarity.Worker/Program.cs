@@ -100,6 +100,7 @@ builder.Services.AddScoped<IPatternRepository, PatternRepository>();
 builder.Services.AddScoped<IRootCauseRepository, RootCauseRepository>();
 builder.Services.AddScoped<IPreventionRuleRepository, PreventionRuleRepository>();
 builder.Services.AddScoped<IAnalysisPipelineOrchestrator, AnalysisPipelineOrchestrator>();
+builder.Services.AddScoped<DecisionKnowledgeBackfillJob>();
 
 // Liveness only (Predicate = _ => false below skips every check, so none need registering here) —
 // Worker serves no user-facing requests, so there's no load-balancer readiness decision to make;
@@ -139,5 +140,14 @@ recurringJobManager.AddOrUpdate<RecurringIngestionScheduler>(
     "recurring-match-ingestion",
     scheduler => scheduler.RunForAllLinkedAccountsAsync(CancellationToken.None),
     ingestionCron);
+
+// Off by default: the knowledge backfill only runs when an operator sets
+// KnowledgeBackfill__RunOnStartup=true and restarts the worker. It is idempotent, so leaving the
+// flag on only costs one gap query per start.
+if (app.Services.GetRequiredService<IConfiguration>().GetValue("KnowledgeBackfill:RunOnStartup", false))
+{
+    app.Services.GetRequiredService<IBackgroundJobClient>()
+        .Enqueue<DecisionKnowledgeBackfillJob>(job => job.RunAsync(CancellationToken.None));
+}
 
 app.Run();

@@ -62,6 +62,7 @@ double-underscore environment-variable syntax if you genuinely need to change on
 | `RateLimiter:AppShortWindowCapacity`, `AppLongWindowCapacity`, `MatchBucketCapacity`, etc. | see `Clarity.Ingestion.RateLimiting` | Outbound Riot API token-bucket limiter tuning (Phase 6) |
 | `Anthropic:Model`, `Anthropic:MaxTokens`, `Anthropic:TimeoutSeconds` | see `Clarity.AiCoach.Anthropic` client defaults | LLM call tuning |
 | `Ingestion:CronExpression` | Hourly (`Cron.Hourly()`) | Worker's recurring match-ingestion schedule |
+| `KnowledgeBackfill:RunOnStartup` (env `KnowledgeBackfill__RunOnStartup`) | `false` | When `true`, the worker enqueues one knowledge backfill at startup: knowledge rows for decision points that have none at their timestamp (matches analyzed before B1). Inserts knowledge rows only, never decision points; idempotent. Matches without raw JSON are skipped |
 
 ## Local tooling only — not read by the running application
 
