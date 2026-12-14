@@ -9,6 +9,7 @@ public sealed record DecisionKnowledgeGap(Guid ParticipantId, Guid MatchId, stri
 public interface IPlayerKnowledgeStateRepository
 {
     Task<List<PlayerKnowledgeState>> GetByParticipantAsync(Guid participantId, CancellationToken cancellationToken = default);
+    Task<bool> AnyForParticipantAsync(Guid participantId, CancellationToken cancellationToken = default);
 
     /// <summary>Rows for one participant at exactly the given timestamps (e.g. its decision points'), served by <c>ix_pks_participant_time</c>.</summary>
     Task<List<PlayerKnowledgeState>> GetByParticipantAtTimestampsAsync(
@@ -27,6 +28,9 @@ public sealed class PlayerKnowledgeStateRepository(ClarityDbContext dbContext) :
             .Where(s => s.ParticipantId == participantId)
             .OrderBy(s => s.TimestampMs)
             .ToListAsync(cancellationToken);
+
+    public Task<bool> AnyForParticipantAsync(Guid participantId, CancellationToken cancellationToken = default) =>
+        dbContext.PlayerKnowledgeStates.AnyAsync(s => s.ParticipantId == participantId, cancellationToken);
 
     public async Task<List<PlayerKnowledgeState>> GetByParticipantAtTimestampsAsync(
         Guid participantId, IReadOnlyCollection<int> timestampsMs, CancellationToken cancellationToken = default)

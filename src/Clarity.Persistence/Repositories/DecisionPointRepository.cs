@@ -12,6 +12,7 @@ public interface IDecisionPointRepository
 {
     Task<DecisionPoint?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<List<DecisionPoint>> GetByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default);
+    Task<bool> AnyForParticipantAsync(Guid participantId, CancellationToken cancellationToken = default);
     Task AddAsync(DecisionPoint decisionPoint, CancellationToken cancellationToken = default);
 
     /// <summary>Every decision point for a participant, each with its full aggregate — batched (not N+1) via one query per child type, then zipped in memory.</summary>
@@ -41,6 +42,9 @@ public sealed class DecisionPointRepository(ClarityDbContext dbContext) : IDecis
             .Where(d => d.ParticipantId == participantId)
             .OrderBy(d => d.TimestampMs)
             .ToListAsync(cancellationToken);
+
+    public Task<bool> AnyForParticipantAsync(Guid participantId, CancellationToken cancellationToken = default) =>
+        dbContext.DecisionPoints.AnyAsync(d => d.ParticipantId == participantId, cancellationToken);
 
     public async Task AddAsync(DecisionPoint decisionPoint, CancellationToken cancellationToken = default)
     {

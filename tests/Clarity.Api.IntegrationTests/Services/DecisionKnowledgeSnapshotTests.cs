@@ -8,7 +8,6 @@ using Clarity.Api.Controllers;
 using Clarity.Api.Services;
 using Clarity.Contracts.Matches;
 using Clarity.Domain.Entities;
-using Clarity.Domain.Enums;
 using Clarity.Domain.Knowledge;
 using Clarity.Persistence;
 using Clarity.Persistence.Repositories;
@@ -27,63 +26,9 @@ namespace Clarity.Api.IntegrationTests.Services;
 [Collection(PostgresCollection.Name)]
 public sealed class DecisionKnowledgeSnapshotTests(PostgresFixture fixture)
 {
-    private const string FixturePuuid = "puuid-d1";
-
-    private static string LoadFixture(string name) =>
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Decisions", name));
-
     private async Task<(Player Player, Match Match, Participant Participant)> SeedAndAnalyzeAsync()
     {
-        // The fixture's observer puuid is rewritten so each test seeds a distinct account.
-        var puuid = $"b1-{Guid.CreateVersion7()}";
-        var matchJson = LoadFixture("match.json").Replace(FixturePuuid, puuid, StringComparison.Ordinal);
-        var timelineJson = LoadFixture("timeline.json").Replace(FixturePuuid, puuid, StringComparison.Ordinal);
-
-        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Knowledge Test", Email = $"knowledge-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow };
-        var account = new Account
-        {
-            Id = Guid.CreateVersion7(),
-            PlayerId = player.Id,
-            Puuid = puuid,
-            RiotGameName = "Knowledge Test",
-            RiotTagLine = "NA1",
-            Region = "na1",
-            IsVerified = true,
-            LinkedAtUtc = DateTimeOffset.UtcNow,
-            SummonerLevel = 100,
-        };
-        var match = new Match
-        {
-            Id = Guid.CreateVersion7(),
-            RiotMatchId = $"NA1_{Guid.CreateVersion7()}",
-            GameVersion = "14.23.601.1234",
-            QueueId = 420,
-            GameStartUtc = DateTimeOffset.UtcNow,
-            DurationSeconds = 1800,
-        };
-        var participant = new Participant
-        {
-            Id = Guid.CreateVersion7(),
-            MatchId = match.Id,
-            AccountId = account.Id,
-            Puuid = puuid,
-            ChampionId = 64,
-            ChampionName = "Lee Sin",
-            TeamId = 100,
-            Role = Role.Jungle,
-            Win = true,
-        };
-
-        await using (var seedContext = fixture.CreateDbContext())
-        {
-            seedContext.Players.Add(player);
-            seedContext.Accounts.Add(account);
-            seedContext.Matches.Add(match);
-            seedContext.Entry(match).Property("RawMatchJson").CurrentValue = matchJson;
-            seedContext.Entry(match).Property("RawTimelineJson").CurrentValue = timelineJson;
-            seedContext.Participants.Add(participant);
-            await seedContext.SaveChangesAsync();
-        }
+        var (player, match, participant) = await FixtureMatchSeeder.SeedAsync(fixture);
 
         await using (var analysisContext = fixture.CreateDbContext())
         {

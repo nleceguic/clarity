@@ -27,6 +27,7 @@
     <!-- Same Testcontainers Postgres fixture as the Api integration tests. -->
     <Compile Include="..\Clarity.Api.IntegrationTests\PostgresFixture.cs" Link="PostgresFixture.cs" />
     <Compile Include="..\Clarity.Api.IntegrationTests\PostgresCollection.cs" Link="PostgresCollection.cs" />
+    <Compile Include="..\Clarity.Api.IntegrationTests\FixtureMatchSeeder.cs" Link="FixtureMatchSeeder.cs" />
     <Content Include="..\Clarity.Analysis.FixtureTests\Decisions\Fixtures\match.json;..\Clarity.Analysis.FixtureTests\Decisions\Fixtures\timeline.json">
       <Link>Fixtures\Decisions\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

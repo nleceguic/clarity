@@ -92,12 +92,28 @@ public sealed class MatchAnalysisRunner(
 
             var candidates = decisionPointDetector.DetectDecisionPoints(reconstructed, series.ParticipantId, []);
 
-            var observations = knowledgeEngine.DeriveKnowledgeStates(
-                reconstructed, series.ParticipantId, KnowledgeStateRows.QueryTimestamps(series, candidates.Select(c => c.TimestampMs)));
-            states.AddRange(observations.Select(observation => KnowledgeStateRows.ToEntity(observation, participant.Id)));
+            // Analysis rows are immutable (Spec §11) and nothing deletes them, so a participant that
+            // already has knowledge or decision points keeps them: analyzing the same match again must
+            // not append a second copy.
+            if (await knowledgeStateRepository.AnyForParticipantAsync(participant.Id, cancellationToken))
+            {
+                logger.LogInformation("Participant {ParticipantId} already has knowledge states — not re-deriving them.", participant.Id);
+            }
+            else
+            {
+                var observations = knowledgeEngine.DeriveKnowledgeStates(
+                    reconstructed, series.ParticipantId, KnowledgeStateRows.QueryTimestamps(series, candidates.Select(c => c.TimestampMs)));
+                states.AddRange(observations.Select(observation => KnowledgeStateRows.ToEntity(observation, participant.Id)));
+            }
 
             if (candidates.Count == 0)
             {
+                continue;
+            }
+
+            if (await decisionPointRepository.AnyForParticipantAsync(participant.Id, cancellationToken))
+            {
+                logger.LogInformation("Participant {ParticipantId} already has decision points — not re-detecting them.", participant.Id);
                 continue;
             }
 
