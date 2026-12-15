@@ -9,6 +9,7 @@ using Clarity.Domain.Entities;
 using Clarity.Domain.Enums;
 using Clarity.Ingestion.MatchIngestion;
 using Clarity.Persistence;
+using Clarity.Persistence.Locking;
 using Clarity.Persistence.Repositories;
 using Clarity.Worker.Analysis;
 using Clarity.Worker.Jobs;
@@ -53,6 +54,7 @@ public sealed class RecurringIngestionSchedulerTests(PostgresFixture fixture)
             new RootCauseRepository(dbContext),
             new PreventionRuleRepository(dbContext),
             new PlayerRepository(dbContext),
+            new PostgresAdvisoryLock(dbContext),
             NullLogger<AnalysisPipelineOrchestrator>.Instance);
 
         return new RecurringIngestionScheduler(

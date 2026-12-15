@@ -10,6 +10,7 @@ using Clarity.Ingestion.MatchIngestion;
 using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
 using Clarity.Persistence;
+using Clarity.Persistence.Locking;
 using Clarity.Persistence.Repositories;
 using Clarity.Worker.Jobs;
 using Microsoft.EntityFrameworkCore;
@@ -149,6 +150,7 @@ public sealed class AnalysisRunJobIntegrationTests(PostgresFixture fixture, ITes
             WorkerTestServices.ChampionRecommendationCalculator(dbContext),
             new PlayerRepository(dbContext),
             dbContext,
+            new PostgresAdvisoryLock(dbContext),
             TimeProvider.System,
             new XunitLogger<AnalysisRunJob>(output));
         return (job, runs);

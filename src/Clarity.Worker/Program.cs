@@ -10,6 +10,7 @@ using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
 using Clarity.Ingestion.Runs;
 using Clarity.Persistence;
+using Clarity.Persistence.Locking;
 using Clarity.Persistence.Repositories;
 using Clarity.Worker.Adapters;
 using Clarity.Worker.Analysis;
@@ -101,6 +102,7 @@ builder.Services.AddScoped<IDecisionPointRepository, DecisionPointRepository>();
 builder.Services.AddScoped<IPatternRepository, PatternRepository>();
 builder.Services.AddScoped<IRootCauseRepository, RootCauseRepository>();
 builder.Services.AddScoped<IPreventionRuleRepository, PreventionRuleRepository>();
+builder.Services.AddScoped<IAdvisoryLock, PostgresAdvisoryLock>();
 builder.Services.AddScoped<IAnalysisPipelineOrchestrator, AnalysisPipelineOrchestrator>();
 builder.Services.AddScoped<DecisionKnowledgeBackfillJob>();
 
