@@ -19,6 +19,12 @@ internal sealed class RawParticipantFrameDto
     public required int Xp { get; init; }
     public required int MinionsKilled { get; init; }
     public required int JungleMinionsKilled { get; init; }
+    public RawDamageStatsDto? DamageStats { get; init; }
+}
+
+internal sealed class RawDamageStatsDto
+{
+    public int? TotalDamageDoneToChampions { get; init; }
 }
 
 internal sealed class RawPositionDto

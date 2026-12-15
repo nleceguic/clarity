@@ -7,7 +7,7 @@ namespace Clarity.Analysis.GameState;
 
 public sealed class GameStateReconstructor : IGameStateReconstructor
 {
-    public const string CurrentEngineVersion = "1.0.0";
+    public const string CurrentEngineVersion = "1.1.0";
 
     public ReconstructedTimeline Reconstruct(string rawTimelineJson, string rawMatchJson)
     {
@@ -36,6 +36,7 @@ public sealed class GameStateReconstructor : IGameStateReconstructor
                     Xp = rawFrame.Xp,
                     MinionsKilled = rawFrame.MinionsKilled,
                     JungleMinionsKilled = rawFrame.JungleMinionsKilled,
+                    TotalDamageDoneToChampions = rawFrame.DamageStats?.TotalDamageDoneToChampions,
                 };
 
                 if (!framesByParticipant.TryGetValue(participantId, out var list))

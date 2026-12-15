@@ -28,6 +28,9 @@ namespace Clarity.Analysis.Decisions;
 ///   action mislabeled two ways. Dive/Chase are deliberately NOT excluded from co-occurring with
 ///   Gank/Countergank on the same kill — a dive or a chase is something that happens AS an escalation
 ///   of a gank, not a relabeling of the same choice (see each detector's own doc comment).
+///   Ganks inferred without a kill the observer took part in (observer death, ally death, presence)
+///   are the one exception: <see cref="GankDetector"/> drops them when a Countergank, Dive or Chase
+///   already covers the same engagement, since without a kill there is nothing to escalate from.
 /// - Three "broad" detectors (rotation/pathing, tempo decision, conversion-of-advantage) are the most
 ///   generic Phase 9b types and run LAST, receiving the timestamp set already claimed by all nine
 ///   specific detectors as an exclusion set — they defer to a more specific label whenever one already
@@ -35,7 +38,7 @@ namespace Clarity.Analysis.Decisions;
 /// </summary>
 public sealed class DecisionPointDetector : IDecisionPointDetector
 {
-    public static readonly EngineVersion CurrentEngineVersion = new(1, 0, 0);
+    public static readonly EngineVersion CurrentEngineVersion = new(1, 1, 0);
 
     public IReadOnlyList<DetectedDecisionPoint> DetectDecisionPoints(
         ReconstructedTimeline timeline, int participantId, IReadOnlyList<KnowledgeObservation> knowledgeObservations)

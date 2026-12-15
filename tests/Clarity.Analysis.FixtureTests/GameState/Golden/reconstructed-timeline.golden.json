@@ -22,7 +22,8 @@
           "level": 6,
           "xp": 2890,
           "minionsKilled": 62,
-          "jungleMinionsKilled": 0
+          "jungleMinionsKilled": 0,
+          "totalDamageDoneToChampions": 1100
         },
         {
           "timestamp": 660000,
@@ -32,7 +33,8 @@
           "level": 7,
           "xp": 3600,
           "minionsKilled": 74,
-          "jungleMinionsKilled": 0
+          "jungleMinionsKilled": 0,
+          "totalDamageDoneToChampions": 1600
         }
       ]
     },
@@ -54,7 +56,8 @@
           "level": 5,
           "xp": 2100,
           "minionsKilled": 8,
-          "jungleMinionsKilled": 41
+          "jungleMinionsKilled": 41,
+          "totalDamageDoneToChampions": 800
         },
         {
           "timestamp": 660000,
@@ -64,7 +67,8 @@
           "level": 6,
           "xp": 2700,
           "minionsKilled": 9,
-          "jungleMinionsKilled": 53
+          "jungleMinionsKilled": 53,
+          "totalDamageDoneToChampions": 950
         }
       ]
     }

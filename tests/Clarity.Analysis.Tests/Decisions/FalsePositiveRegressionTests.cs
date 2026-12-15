@@ -1,4 +1,5 @@
 ﻿using Clarity.Analysis.Decisions;
+using Clarity.Analysis.GameState.Models.Events;
 using Clarity.Analysis.Knowledge;
 using Clarity.Domain.ValueObjects;
 using static Clarity.Analysis.Tests.Decisions.DecisionTestFixtures;
@@ -147,5 +148,71 @@ public sealed class FalsePositiveRegressionTests
         Assert.True(score.ObservableScore.Value < DecisionQualityClassifier.GoodThreshold, $"expected a low observable score, got {score.ObservableScore.Value}");
         Assert.NotEqual(DecisionQualityLevel.Excellent, quality.Level);
         Assert.NotEqual(DecisionQualityLevel.Good, quality.Level);
+    }
+
+    [Fact]
+    public void JunglerPathingPastALaneOnTheWayToAnObjective_IsNotAGank()
+    {
+        // The 9:00 frame catches the observer next to the enemy ADC in the bot lane, but it is walking
+        // to dragon: it takes dragon at 9:40 and stands in the pit at 10:00. Champion damage rises (a
+        // fight at the pit), so only the objective rule keeps this from being read as a gank.
+        var jungler = Series(
+            1, 100, "JUNGLE", "Viego",
+            Frame(480_000, 7000, 5000, damageToChampions: 200),
+            Frame(540_000, 9200, 1800, damageToChampions: 200),
+            Frame(600_000, 9800, 4300, damageToChampions: 600));
+        var adc = Series(9, 200, "BOTTOM", "Jinx", Frame(540_000, 10000, 1200));
+        var dragon = Monster(580_000, killerId: 1, killerTeamId: 100, monsterType: "DRAGON", x: 9866, y: 4414);
+
+        var withObjective = GankDetector.Detect(Timeline([jungler, adc], [dragon]), participantId: 1);
+        var withoutObjective = GankDetector.Detect(Timeline([jungler, adc], []), participantId: 1);
+
+        Assert.Empty(withObjective);
+        Assert.Single(withoutObjective); // the same movement with no objective taken is a gank
+    }
+
+    [Theory]
+    [InlineData("kill")]
+    [InlineData("observer-death")]
+    [InlineData("ally-death")]
+    [InlineData("no-kill")]
+    public void FailedGank_WithHighObservableProbability_ScoresExactlyLikeTheGankThatWorked(string outcome)
+    {
+        // Same setup as GoodDecision_HighObservableProbability_ThatEndsInDeath_IsNeverBadOrCritical:
+        // a 2v1 onto the enemy mid laner while everything the observer could see placed the enemy
+        // jungler far away in bot. Only what happened 30s later varies.
+        var jungler = Series(
+            1, 100, "JUNGLE", "Viego",
+            Frame(60_000, 13000, 3000),
+            Frame(540_000, 6000, 6000, damageToChampions: 300),
+            Frame(600_000, 7500, 7500, damageToChampions: 300),
+            Frame(660_000, 7000, 7000, damageToChampions: 600));
+        var ally = Series(3, 100, "MIDDLE", "Ahri", Frame(600_000, 7550, 7550));
+        var victim = Series(6, 200, "MIDDLE", "Zed", Frame(600_000, 7600, 7600));
+        var enemyJungler = Series(2, 200, "JUNGLE", "Lee Sin", Frame(60_000, 13100, 3100));
+        IReadOnlyList<NormalizedGameEvent> Events(string variant) => variant switch
+        {
+            "kill" => [Kill(630_000, killerId: 1, victimId: 6, x: 7600, y: 7600)],
+            "observer-death" => [Kill(630_000, killerId: 6, victimId: 1, x: 7600, y: 7600)],
+            "ally-death" => [Kill(630_000, killerId: 6, victimId: 3, x: 7600, y: 7600)],
+            _ => [],
+        };
+
+        (Confidence Observable, Confidence TrueState, DecisionQualityLevel Level) Evaluate(string variant)
+        {
+            var timeline = Timeline([jungler, ally, victim, enemyJungler], Events(variant));
+            var candidate = Assert.Single(GankDetector.Detect(timeline, participantId: 1));
+            var knowledge = _knowledgeEngine.DeriveKnowledgeStates(timeline, participantId: 1, [candidate.TimestampMs]);
+            var score = _scorer.ScoreDecision(timeline, participantId: 1, candidate, knowledge);
+            return (score.ObservableScore, score.TrueStateScore, _classifier.Classify(score.ObservableScore, score.Confidence).Level);
+        }
+
+        var worked = Evaluate("kill");
+        var actual = Evaluate(outcome);
+
+        Assert.True(actual.Observable.Value >= DecisionQualityClassifier.HighObservableSuccessOverrideThreshold, $"expected a high observable score, got {actual.Observable.Value}");
+        Assert.NotEqual(DecisionQualityLevel.Bad, actual.Level);
+        Assert.NotEqual(DecisionQualityLevel.Critical, actual.Level);
+        Assert.Equal(worked, actual);
     }
 }

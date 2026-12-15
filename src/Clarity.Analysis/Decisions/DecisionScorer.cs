@@ -134,7 +134,8 @@ public sealed class DecisionScorer : IDecisionScorer
         {
             ObservableScore = new Confidence(observable),
             TrueStateScore = new Confidence(trueState),
-            Confidence = new Confidence(classificationConfidence),
+            Confidence = WithDetection(classificationConfidence, candidate),
+            InformationConfidence = new Confidence(classificationConfidence),
             RiskReward = new RiskRewardBreakdown { Risk = 1m - observable, Reward = reward, OpportunityCost = opportunityCost },
             Alternatives = alternatives,
         };
@@ -168,7 +169,8 @@ public sealed class DecisionScorer : IDecisionScorer
         {
             ObservableScore = new Confidence(observable),
             TrueStateScore = new Confidence(trueState),
-            Confidence = new Confidence(classificationConfidence),
+            Confidence = WithDetection(classificationConfidence, candidate),
+            InformationConfidence = new Confidence(classificationConfidence),
             RiskReward = new RiskRewardBreakdown { Risk = 1m - observable, Reward = reward, OpportunityCost = opportunityCost },
             Alternatives = alternatives,
         };
@@ -201,11 +203,15 @@ public sealed class DecisionScorer : IDecisionScorer
         {
             ObservableScore = new Confidence(observable),
             TrueStateScore = new Confidence(trueState),
-            Confidence = new Confidence(classificationConfidence),
+            Confidence = WithDetection(classificationConfidence, candidate),
+            InformationConfidence = new Confidence(classificationConfidence),
             RiskReward = new RiskRewardBreakdown { Risk = 1m - observable, Reward = reward, OpportunityCost = opportunityCost },
             Alternatives = alternatives,
         };
     }
+
+    private static Confidence WithDetection(decimal informationConfidence, DetectedDecisionPoint candidate) =>
+        new(Math.Round(informationConfidence * candidate.DetectionConfidence, 2, MidpointRounding.AwayFromZero));
 
     private static decimal AllyBonus(int allyCount) =>
         Math.Min(Math.Max(allyCount - 1, 0), MaxAllyBonusHeads) * AllyPerHeadBonus;

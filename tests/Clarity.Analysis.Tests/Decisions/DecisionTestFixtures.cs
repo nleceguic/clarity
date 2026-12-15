@@ -5,7 +5,7 @@ namespace Clarity.Analysis.Tests.Decisions;
 
 internal static class DecisionTestFixtures
 {
-    public static ParticipantFrame Frame(long timestamp, int? x, int? y, int currentGold = 0, int jungleMinionsKilled = 0, int minionsKilled = 0) => new()
+    public static ParticipantFrame Frame(long timestamp, int? x, int? y, int currentGold = 0, int jungleMinionsKilled = 0, int minionsKilled = 0, int? damageToChampions = null) => new()
     {
         Timestamp = timestamp,
         Position = x is null || y is null ? null : new Position(x.Value, y.Value),
@@ -15,6 +15,7 @@ internal static class DecisionTestFixtures
         Xp = 0,
         MinionsKilled = minionsKilled,
         JungleMinionsKilled = jungleMinionsKilled,
+        TotalDamageDoneToChampions = damageToChampions,
     };
 
     public static ParticipantFrameSeries Series(int participantId, int teamId, string teamPosition, string championName, params ParticipantFrame[] frames) => new()

@@ -1,0 +1,413 @@
+{
+  "metadata": {
+    "dataVersion": "2",
+    "matchId": "NA1_7700000004",
+    "participants": [
+      "puuid-g1",
+      "puuid-g3",
+      "puuid-g4",
+      "puuid-g6",
+      "puuid-g7",
+      "puuid-g8",
+      "puuid-g9"
+    ]
+  },
+  "info": {
+    "endOfGameResult": "GameComplete",
+    "gameCreation": 1732300800000,
+    "gameDuration": 1900,
+    "gameEndTimestamp": 1732302700000,
+    "gameId": 7700000004,
+    "gameMode": "CLASSIC",
+    "gameName": "teambuilder-match-7700000004",
+    "gameStartTimestamp": 1732300800000,
+    "gameType": "MATCHED_GAME",
+    "gameVersion": "14.23.601.1234",
+    "mapId": 11,
+    "platformId": "NA1",
+    "queueId": 420,
+    "tournamentCode": "",
+    "participants": [
+      {
+        "puuid": "puuid-g1",
+        "participantId": 1,
+        "summonerId": "s1",
+        "summonerName": "",
+        "riotIdGameName": "P1",
+        "riotIdTagline": "NA1",
+        "championId": 1,
+        "championName": "Viego",
+        "champLevel": 14,
+        "teamId": 100,
+        "teamPosition": "JUNGLE",
+        "lane": "JUNGLE",
+        "role": "NONE",
+        "kills": 4,
+        "deaths": 1,
+        "assists": 3,
+        "win": true,
+        "goldEarned": 11000,
+        "goldSpent": 10000,
+        "totalMinionsKilled": 25,
+        "neutralMinionsKilled": 120,
+        "visionScore": 25,
+        "totalDamageDealtToChampions": 14000,
+        "damageDealtToObjectives": 5000,
+        "totalDamageTaken": 8000,
+        "item0": 0,
+        "item1": 0,
+        "item2": 0,
+        "item3": 0,
+        "item4": 0,
+        "item5": 0,
+        "item6": 0,
+        "summoner1Id": 11,
+        "summoner2Id": 4,
+        "perks": {
+          "statPerks": {
+            "offense": 5008,
+            "flex": 5008,
+            "defense": 5001
+          },
+          "styles": []
+        }
+      },
+      {
+        "puuid": "puuid-g3",
+        "participantId": 3,
+        "summonerId": "s3",
+        "summonerName": "",
+        "riotIdGameName": "P3",
+        "riotIdTagline": "NA1",
+        "championId": 3,
+        "championName": "Ahri",
+        "champLevel": 14,
+        "teamId": 100,
+        "teamPosition": "MIDDLE",
+        "lane": "MIDDLE",
+        "role": "NONE",
+        "kills": 4,
+        "deaths": 1,
+        "assists": 3,
+        "win": true,
+        "goldEarned": 11000,
+        "goldSpent": 10000,
+        "totalMinionsKilled": 25,
+        "neutralMinionsKilled": 120,
+        "visionScore": 25,
+        "totalDamageDealtToChampions": 14000,
+        "damageDealtToObjectives": 5000,
+        "totalDamageTaken": 8000,
+        "item0": 0,
+        "item1": 0,
+        "item2": 0,
+        "item3": 0,
+        "item4": 0,
+        "item5": 0,
+        "item6": 0,
+        "summoner1Id": 11,
+        "summoner2Id": 4,
+        "perks": {
+          "statPerks": {
+            "offense": 5008,
+            "flex": 5008,
+            "defense": 5001
+          },
+          "styles": []
+        }
+      },
+      {
+        "puuid": "puuid-g4",
+        "participantId": 4,
+        "summonerId": "s4",
+        "summonerName": "",
+        "riotIdGameName": "P4",
+        "riotIdTagline": "NA1",
+        "championId": 4,
+        "championName": "Ashe",
+        "champLevel": 14,
+        "teamId": 100,
+        "teamPosition": "BOTTOM",
+        "lane": "BOTTOM",
+        "role": "NONE",
+        "kills": 4,
+        "deaths": 1,
+        "assists": 3,
+        "win": true,
+        "goldEarned": 11000,
+        "goldSpent": 10000,
+        "totalMinionsKilled": 25,
+        "neutralMinionsKilled": 120,
+        "visionScore": 25,
+        "totalDamageDealtToChampions": 14000,
+        "damageDealtToObjectives": 5000,
+        "totalDamageTaken": 8000,
+        "item0": 0,
+        "item1": 0,
+        "item2": 0,
+        "item3": 0,
+        "item4": 0,
+        "item5": 0,
+        "item6": 0,
+        "summoner1Id": 11,
+        "summoner2Id": 4,
+        "perks": {
+          "statPerks": {
+            "offense": 5008,
+            "flex": 5008,
+            "defense": 5001
+          },
+          "styles": []
+        }
+      },
+      {
+        "puuid": "puuid-g6",
+        "participantId": 6,
+        "summonerId": "s6",
+        "summonerName": "",
+        "riotIdGameName": "P6",
+        "riotIdTagline": "NA1",
+        "championId": 6,
+        "championName": "Lee Sin",
+        "champLevel": 14,
+        "teamId": 200,
+        "teamPosition": "JUNGLE",
+        "lane": "JUNGLE",
+        "role": "NONE",
+        "kills": 4,
+        "deaths": 1,
+        "assists": 3,
+        "win": false,
+        "goldEarned": 11000,
+        "goldSpent": 10000,
+        "totalMinionsKilled": 25,
+        "neutralMinionsKilled": 120,
+        "visionScore": 25,
+        "totalDamageDealtToChampions": 14000,
+        "damageDealtToObjectives": 5000,
+        "totalDamageTaken": 8000,
+        "item0": 0,
+        "item1": 0,
+        "item2": 0,
+        "item3": 0,
+        "item4": 0,
+        "item5": 0,
+        "item6": 0,
+        "summoner1Id": 11,
+        "summoner2Id": 4,
+        "perks": {
+          "statPerks": {
+            "offense": 5008,
+            "flex": 5008,
+            "defense": 5001
+          },
+          "styles": []
+        }
+      },
+      {
+        "puuid": "puuid-g7",
+        "participantId": 7,
+        "summonerId": "s7",
+        "summonerName": "",
+        "riotIdGameName": "P7",
+        "riotIdTagline": "NA1",
+        "championId": 7,
+        "championName": "Zed",
+        "champLevel": 14,
+        "teamId": 200,
+        "teamPosition": "MIDDLE",
+        "lane": "MIDDLE",
+        "role": "NONE",
+        "kills": 4,
+        "deaths": 1,
+        "assists": 3,
+        "win": false,
+        "goldEarned": 11000,
+        "goldSpent": 10000,
+        "totalMinionsKilled": 25,
+        "neutralMinionsKilled": 120,
+        "visionScore": 25,
+        "totalDamageDealtToChampions": 14000,
+        "damageDealtToObjectives": 5000,
+        "totalDamageTaken": 8000,
+        "item0": 0,
+        "item1": 0,
+        "item2": 0,
+        "item3": 0,
+        "item4": 0,
+        "item5": 0,
+        "item6": 0,
+        "summoner1Id": 11,
+        "summoner2Id": 4,
+        "perks": {
+          "statPerks": {
+            "offense": 5008,
+            "flex": 5008,
+            "defense": 5001
+          },
+          "styles": []
+        }
+      },
+      {
+        "puuid": "puuid-g8",
+        "participantId": 8,
+        "summonerId": "s8",
+        "summonerName": "",
+        "riotIdGameName": "P8",
+        "riotIdTagline": "NA1",
+        "championId": 8,
+        "championName": "Malphite",
+        "champLevel": 14,
+        "teamId": 200,
+        "teamPosition": "TOP",
+        "lane": "TOP",
+        "role": "NONE",
+        "kills": 4,
+        "deaths": 1,
+        "assists": 3,
+        "win": false,
+        "goldEarned": 11000,
+        "goldSpent": 10000,
+        "totalMinionsKilled": 25,
+        "neutralMinionsKilled": 120,
+        "visionScore": 25,
+        "totalDamageDealtToChampions": 14000,
+        "damageDealtToObjectives": 5000,
+        "totalDamageTaken": 8000,
+        "item0": 0,
+        "item1": 0,
+        "item2": 0,
+        "item3": 0,
+        "item4": 0,
+        "item5": 0,
+        "item6": 0,
+        "summoner1Id": 11,
+        "summoner2Id": 4,
+        "perks": {
+          "statPerks": {
+            "offense": 5008,
+            "flex": 5008,
+            "defense": 5001
+          },
+          "styles": []
+        }
+      },
+      {
+        "puuid": "puuid-g9",
+        "participantId": 9,
+        "summonerId": "s9",
+        "summonerName": "",
+        "riotIdGameName": "P9",
+        "riotIdTagline": "NA1",
+        "championId": 9,
+        "championName": "Jinx",
+        "champLevel": 14,
+        "teamId": 200,
+        "teamPosition": "BOTTOM",
+        "lane": "BOTTOM",
+        "role": "NONE",
+        "kills": 4,
+        "deaths": 1,
+        "assists": 3,
+        "win": false,
+        "goldEarned": 11000,
+        "goldSpent": 10000,
+        "totalMinionsKilled": 25,
+        "neutralMinionsKilled": 120,
+        "visionScore": 25,
+        "totalDamageDealtToChampions": 14000,
+        "damageDealtToObjectives": 5000,
+        "totalDamageTaken": 8000,
+        "item0": 0,
+        "item1": 0,
+        "item2": 0,
+        "item3": 0,
+        "item4": 0,
+        "item5": 0,
+        "item6": 0,
+        "summoner1Id": 11,
+        "summoner2Id": 4,
+        "perks": {
+          "statPerks": {
+            "offense": 5008,
+            "flex": 5008,
+            "defense": 5001
+          },
+          "styles": []
+        }
+      }
+    ],
+    "teams": [
+      {
+        "teamId": 100,
+        "win": true,
+        "bans": [],
+        "objectives": {
+          "baron": {
+            "first": false,
+            "kills": 0
+          },
+          "champion": {
+            "first": false,
+            "kills": 0
+          },
+          "dragon": {
+            "first": true,
+            "kills": 1
+          },
+          "horde": {
+            "first": false,
+            "kills": 0
+          },
+          "inhibitor": {
+            "first": false,
+            "kills": 0
+          },
+          "riftHerald": {
+            "first": false,
+            "kills": 0
+          },
+          "tower": {
+            "first": true,
+            "kills": 1
+          }
+        }
+      },
+      {
+        "teamId": 200,
+        "win": false,
+        "bans": [],
+        "objectives": {
+          "baron": {
+            "first": false,
+            "kills": 0
+          },
+          "champion": {
+            "first": false,
+            "kills": 0
+          },
+          "dragon": {
+            "first": false,
+            "kills": 0
+          },
+          "horde": {
+            "first": false,
+            "kills": 0
+          },
+          "inhibitor": {
+            "first": false,
+            "kills": 0
+          },
+          "riftHerald": {
+            "first": false,
+            "kills": 0
+          },
+          "tower": {
+            "first": false,
+            "kills": 0
+          }
+        }
+      }
+    ]
+  }
+}

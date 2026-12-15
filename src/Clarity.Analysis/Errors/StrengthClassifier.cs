@@ -64,13 +64,13 @@ public sealed class StrengthClassifier : IStrengthClassifier
             },
         };
 
-        if (score.Confidence.Value >= HighConfidenceInformedReadThreshold)
+        if (score.InformationConfidence.Value >= HighConfidenceInformedReadThreshold)
         {
             strengths.Add(new ClassifiedStrength
             {
                 Category = "InformedMapReading",
                 EvidenceEventIds = [EvidenceId.ForObservation(candidate.TimestampMs, "ENEMY_JUNGLER_POSITION")],
-                Confidence = score.Confidence,
+                Confidence = score.InformationConfidence,
             });
         }
 

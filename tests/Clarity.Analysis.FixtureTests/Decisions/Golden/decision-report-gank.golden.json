@@ -1,0 +1,7 @@
+[
+  { "type": "Gank", "timestampMs": 240000, "actionDescription": "Ganked Malphite (TOP)", "relatedEnemyParticipantId": 8, "gankEvidence": "Presence", "observableScore": 0.50, "trueStateScore": 0.65, "informationConfidence": 0.55, "confidence": 0.30, "quality": "Neutral", "alternativeCount": 3 },
+  { "type": "Gank", "timestampMs": 420000, "actionDescription": "Ganked Jinx (BOTTOM)", "relatedEnemyParticipantId": 9, "gankEvidence": "ObserverDeath", "observableScore": 0.65, "trueStateScore": 0.80, "informationConfidence": 0.55, "confidence": 0.39, "quality": "Good", "alternativeCount": 3 },
+  { "type": "Gank", "timestampMs": 600000, "actionDescription": "Ganked Zed (MIDDLE)", "relatedEnemyParticipantId": 7, "gankEvidence": "AllyDeath", "observableScore": 0.65, "trueStateScore": 0.50, "informationConfidence": 0.55, "confidence": 0.30, "quality": "Good", "alternativeCount": 3 },
+  { "type": "Gank", "timestampMs": 780000, "actionDescription": "Ganked Jinx (BOTTOM)", "relatedEnemyParticipantId": 9, "gankEvidence": "Kill", "observableScore": 0.65, "trueStateScore": 0.80, "informationConfidence": 0.55, "confidence": 0.55, "quality": "Good", "alternativeCount": 3 },
+  { "type": "ObjectiveContest", "timestampMs": 960000, "actionDescription": "Contested DRAGON", "relatedEnemyParticipantId": null, "gankEvidence": null, "observableScore": 0.65, "trueStateScore": 0.80, "informationConfidence": 0.55, "confidence": 0.55, "quality": "Good", "alternativeCount": 3 }
+]
