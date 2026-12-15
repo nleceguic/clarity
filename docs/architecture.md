@@ -206,7 +206,8 @@ new skips the three player-level steps.
   `failures` (`stage` + `riotMatchId`) and the run moves on. A failed fetch stores nothing, so the
   next sync fetches it again; a failed analysis leaves the match pending for the next run.
 - `Failed`, with `error_code`: `AccountNotFound`, `RiotApiUnavailable` / `RiotDataUnreadable` (the match
-  id list itself could not be fetched), `AllMatchesFailed` (every match the run touched failed),
+  id list itself could not be fetched), `RiotApiKeyRejected` (Riot answered 401/403 to any call; the
+  batch stops instead of failing every match), `AllMatchesFailed` (every match the run touched failed),
   `Interrupted`, `EnqueueFailed`, `Internal`.
 - Worker shutdown: the job rethrows the cancellation, the run stays active and Hangfire runs the job
   again on the next start. Re-execution resets the counters and starts from the first step. That is

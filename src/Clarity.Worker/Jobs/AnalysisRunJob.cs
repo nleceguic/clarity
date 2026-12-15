@@ -151,6 +151,7 @@ public sealed class AnalysisRunJob(
     private static AnalysisRunErrorCode Classify(Exception ex) => ex switch
     {
         MatchIngestionException => AnalysisRunErrorCode.RiotDataUnreadable,
+        RiotApiUnexpectedStatusException { IsApiKeyRejected: true } => AnalysisRunErrorCode.RiotApiKeyRejected,
         RiotApiUnexpectedStatusException or HttpRequestException or RateLimiterQueueFullException => AnalysisRunErrorCode.RiotApiUnavailable,
         OperationCanceledException => AnalysisRunErrorCode.RiotApiUnavailable, // an HTTP timeout, not a shutdown
         _ => AnalysisRunErrorCode.Internal,

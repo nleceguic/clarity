@@ -13,4 +13,7 @@ public sealed class RiotApiUnexpectedStatusException(HttpStatusCode statusCode, 
     public HttpStatusCode StatusCode { get; } = statusCode;
 
     public Uri RequestUri { get; } = requestUri;
+
+    /// <summary>401/403: Riot rejected the API key (missing, expired or revoked). A configuration problem, not an outage.</summary>
+    public bool IsApiKeyRejected => StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
 }

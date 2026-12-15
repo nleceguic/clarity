@@ -331,6 +331,24 @@ public sealed class MatchIngestionJobTests
     }
 
     [Fact]
+    public async Task IngestRecentMatchesAsync_RiotRejectsTheApiKeyMidBatch_StopsTheBatchInsteadOfFailingEveryMatch()
+    {
+        var matchIds = new[] { "NA1_5100000001", "NA1_5100000002" };
+
+        HttpResponseMessage Responder(HttpRequestMessage request) =>
+            request.RequestUri!.AbsolutePath.EndsWith("/ids")
+                ? JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(matchIds))
+                : JsonResponse(HttpStatusCode.Forbidden, "{}");
+
+        var accountId = Guid.CreateVersion7();
+        var job = BuildJob(Responder, new FakeMatchRepository(), accountId);
+
+        var ex = await Assert.ThrowsAsync<RiotApiUnexpectedStatusException>(
+            () => job.IngestRecentMatchesAsync(accountId, count: 2, progress: new RecordingProgress()));
+        Assert.True(ex.IsApiKeyRejected);
+    }
+
+    [Fact]
     public async Task IngestRecentMatchesAsync_UnparseableMatch_IsReportedAsFailedNotSkipped()
     {
         var matchIds = new[] { "NA1_6000000001" };

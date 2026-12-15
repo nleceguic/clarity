@@ -202,6 +202,23 @@ public sealed class AnalysisRunJobTests
         Assert.NotNull(stored.CompletedAtUtc);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task Sync_RiotRejectsTheApiKey_EndsFailedWithRiotApiKeyRejected(HttpStatusCode riotStatus)
+    {
+        var run = SeedRun();
+        var ingestion = new ScriptedMatchIngestionJob
+        {
+            ThrowBeforeList = new RiotApiUnexpectedStatusException(riotStatus, new Uri("https://europe.api.riotgames.com/ids")),
+        };
+
+        await BuildJob(ingestion, new FakePendingMatchRepository(), new FakeOrchestrator()).ExecuteAsync(run.Id, CancellationToken.None);
+
+        var stored = runs.Stored(run.Id);
+        Assert.Equal((AnalysisRunStatus.Failed, AnalysisRunErrorCode.RiotApiKeyRejected), (stored.Status, stored.ErrorCode));
+    }
+
     [Fact]
     public async Task Sync_AccountNoLongerExists_EndsFailedWithAccountNotFound()
     {
