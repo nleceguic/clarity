@@ -80,6 +80,19 @@ public sealed class ErrorClassifierTests
     }
 
     [Fact]
+    public void Classify_LowConfidenceFromDetectionOnly_DoesNotAddInformationErrorOverlay()
+    {
+        var timeline = Timeline([], []);
+        var candidate = Candidate(DecisionPointType.Gank, 600_000);
+        var score = Score(observable: 0.30m, trueState: 0.30m, confidence: 0.40m, informationConfidence: 0.75m);
+        var quality = Quality(DecisionQualityLevel.Questionable, confidence: 0.40m);
+
+        var errors = _classifier.Classify(timeline, participantId: 1, candidate, score, quality);
+
+        Assert.DoesNotContain(errors, e => e.TaxonomyCode == ErrorTaxonomyCode.InformationError);
+    }
+
+    [Fact]
     public void Classify_CombatDecisionWithNoRecentWard_AddsVisionErrorOverlay()
     {
         var timeline = Timeline([], []); // no WardPlacedEvent at all

@@ -99,15 +99,15 @@ public sealed class ErrorClassifier : IErrorClassifier
             },
         };
 
-        if (score.Confidence.Value < LowConfidenceInformationErrorThreshold)
+        if (score.InformationConfidence.Value < LowConfidenceInformationErrorThreshold)
         {
             errors.Add(new ClassifiedError
             {
                 TaxonomyCode = ErrorTaxonomyCode.InformationError,
                 Severity = SeverityFor(quality.Level),
                 EvidenceEventIds = [EvidenceId.ForObservation(candidate.TimestampMs, "ENEMY_JUNGLER_POSITION")],
-                ProbableCause = $"Decision scored under low information confidence ({score.Confidence.Value:0.00}) — the available knowledge state did not support a confident read.",
-                Confidence = new Confidence(1m - score.Confidence.Value),
+                ProbableCause = $"Decision scored under low information confidence ({score.InformationConfidence.Value:0.00}) — the available knowledge state did not support a confident read.",
+                Confidence = new Confidence(1m - score.InformationConfidence.Value),
             });
         }
 

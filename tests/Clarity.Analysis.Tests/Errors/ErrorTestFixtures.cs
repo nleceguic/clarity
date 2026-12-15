@@ -14,11 +14,12 @@ internal static class ErrorTestFixtures
         RelatedEnemyParticipantId = relatedEnemyParticipantId,
     };
 
-    public static DecisionScoreResult Score(decimal observable, decimal trueState, decimal confidence) => new()
+    public static DecisionScoreResult Score(decimal observable, decimal trueState, decimal confidence, decimal? informationConfidence = null) => new()
     {
         ObservableScore = new Confidence(observable),
         TrueStateScore = new Confidence(trueState),
         Confidence = new Confidence(confidence),
+        InformationConfidence = new Confidence(informationConfidence ?? confidence),
         RiskReward = new RiskRewardBreakdown { Risk = 1m - observable, Reward = 0.5m, OpportunityCost = 0.3m },
         Alternatives = [],
     };

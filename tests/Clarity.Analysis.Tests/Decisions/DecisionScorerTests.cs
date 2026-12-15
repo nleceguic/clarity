@@ -44,6 +44,33 @@ public sealed class DecisionScorerTests
     }
 
     [Fact]
+    public void ScoreDecision_LowerDetectionConfidence_LowersConfidenceOnly()
+    {
+        var jungler = Series(1, 100, "JUNGLE", "Viego", Frame(600_000, 5000, 5000));
+        var enemyMid = Series(6, 200, "MIDDLE", "Ahri", Frame(600_000, 5100, 5100));
+        var timeline = Timeline([jungler, enemyMid], []);
+        var knowledge = new[] { JunglerObservation(600_000, KnowledgeState.Observed, "BOTTOM_LANE") };
+        var certain = new DetectedDecisionPoint
+        {
+            Type = DecisionPointType.Gank,
+            TimestampMs = 600_000,
+            ActionDescription = "x",
+            RelatedEnemyParticipantId = 6,
+            Details = new Dictionary<string, object?> { ["allyCount"] = 1 },
+        };
+        var uncertain = certain with { DetectionConfidence = 0.50m };
+
+        var certainResult = _scorer.ScoreDecision(timeline, 1, certain, knowledge);
+        var uncertainResult = _scorer.ScoreDecision(timeline, 1, uncertain, knowledge);
+
+        Assert.Equal(certainResult.ObservableScore, uncertainResult.ObservableScore);
+        Assert.Equal(certainResult.TrueStateScore, uncertainResult.TrueStateScore);
+        Assert.Equal(certainResult.InformationConfidence, uncertainResult.InformationConfidence);
+        Assert.Equal(certainResult.Confidence, certainResult.InformationConfidence);
+        Assert.Equal(0.38m, uncertainResult.Confidence.Value); // 0.75 information x 0.50 detection, rounded
+    }
+
+    [Fact]
     public void ScoreDecision_Gank_UnknownEnemyJunglerLocation_IsTreatedAsNeutralNotPenalized()
     {
         var jungler = Series(1, 100, "JUNGLE", "Viego", Frame(600_000, 5000, 13000));
