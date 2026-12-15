@@ -7,6 +7,7 @@ using Clarity.Contracts.Analysis;
 using Clarity.Domain.Entities;
 using Clarity.Domain.Enums;
 using Clarity.Ingestion.AccountLinking;
+using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
 using Clarity.Ingestion.Runs;
 using Clarity.Persistence.Repositories;
@@ -34,7 +35,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
             Options.Create(new RiotApiOptions { ApiKey = "test-key", PlatformRegion = "euw1", ContinentalRegion = "europe" }));
 
         var accountRepository = new AccountRepository(dbContext);
-        var service = new AccountLinkingService(riotClient, accountRepository);
+        var service = new AccountLinkingService(riotClient, accountRepository, new TokenBucketLimiter(RateLimiterOptions.AccountLinkingShare(), new SystemClock()));
         var scheduler = new AnalysisRunScheduler(
             new AnalysisRunRepository(dbContext), jobs ?? new RecordingBackgroundJobClient(), timeProvider ?? TimeProvider.System,
             NullLogger<AnalysisRunScheduler>.Instance);

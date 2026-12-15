@@ -44,4 +44,28 @@ public sealed class RateLimiterOptions
     /// API has no concept of this, nothing to verify it against.
     /// </summary>
     public int MaxQueueDepth { get; set; } = 200;
+
+    /// <summary>
+    /// The API (account linking) and the Worker (match ingestion) each run their own in-process limiter
+    /// against the same Riot key, so the key's app-wide budget is split between them instead of both
+    /// assuming all of it. The defaults above are the whole key; these are the two shares.
+    /// </summary>
+    public static RateLimiterOptions WorkerShare() => new()
+    {
+        AppShortWindowCapacity = 16,
+        AppShortWindowRefillPerSecond = 16.0 / 1.0,
+        AppLongWindowCapacity = 90,
+        AppLongWindowRefillPerSecond = 90.0 / 120.0,
+    };
+
+    /// <inheritdoc cref="WorkerShare"/>
+    /// <remarks>A link makes three calls, so this is three links per second and about three per two minutes sustained.</remarks>
+    public static RateLimiterOptions AccountLinkingShare() => new()
+    {
+        AppShortWindowCapacity = 4,
+        AppShortWindowRefillPerSecond = 4.0 / 1.0,
+        AppLongWindowCapacity = 10,
+        AppLongWindowRefillPerSecond = 10.0 / 120.0,
+        MaxQueueDepth = 10,
+    };
 }

@@ -66,7 +66,7 @@ builder.Services.AddTokenBucketLimiter(options =>
     options.MatchBucketCapacity = builder.Configuration.GetValue("RateLimiter:MatchBucketCapacity", options.MatchBucketCapacity);
     options.MatchBucketRefillPerSecond = builder.Configuration.GetValue("RateLimiter:MatchBucketRefillPerSecond", options.MatchBucketRefillPerSecond);
     options.MaxQueueDepth = builder.Configuration.GetValue("RateLimiter:MaxQueueDepth", options.MaxQueueDepth);
-});
+}, RateLimiterOptions.WorkerShare());
 
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 builder.Services.AddScoped<IMatchRepository, MatchRepository>();

@@ -11,6 +11,7 @@ using Clarity.Api.Middleware;
 using Clarity.Api.Services;
 using Clarity.ChampionAdvisor;
 using Clarity.Ingestion.AccountLinking;
+using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
 using Clarity.Persistence;
 using Clarity.Persistence.Repositories;
@@ -155,6 +156,15 @@ builder.Services.AddRiotApiClient(options =>
     options.PlatformRegion = builder.Configuration["RiotApi:PlatformRegion"] ?? "euw1";
     options.ContinentalRegion = builder.Configuration["RiotApi:ContinentalRegion"] ?? "europe";
 });
+
+builder.Services.AddTokenBucketLimiter(options =>
+{
+    options.AppShortWindowCapacity = builder.Configuration.GetValue("RateLimiter:AppShortWindowCapacity", options.AppShortWindowCapacity);
+    options.AppShortWindowRefillPerSecond = builder.Configuration.GetValue("RateLimiter:AppShortWindowRefillPerSecond", options.AppShortWindowRefillPerSecond);
+    options.AppLongWindowCapacity = builder.Configuration.GetValue("RateLimiter:AppLongWindowCapacity", options.AppLongWindowCapacity);
+    options.AppLongWindowRefillPerSecond = builder.Configuration.GetValue("RateLimiter:AppLongWindowRefillPerSecond", options.AppLongWindowRefillPerSecond);
+    options.MaxQueueDepth = builder.Configuration.GetValue("RateLimiter:MaxQueueDepth", options.MaxQueueDepth);
+}, Clarity.Ingestion.RateLimiting.RateLimiterOptions.AccountLinkingShare());
 
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 builder.Services.AddScoped<IAccountLinkingService, AccountLinkingService>();

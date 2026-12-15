@@ -1,11 +1,17 @@
 ﻿using Clarity.Domain.Entities;
+using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
 using Clarity.Ingestion.RiotApi.Models;
 using Clarity.Persistence.Repositories;
 
 namespace Clarity.Ingestion.AccountLinking;
 
-public sealed class AccountLinkingService(IRiotApiClient riotApiClient, IAccountRepository accountRepository)
+/// <summary>
+/// Every Riot call waits for the token bucket first. The API process has its own limiter, separate
+/// from the Worker's, so each one is configured with its own share of the key's budget.
+/// </summary>
+public sealed class AccountLinkingService(
+    IRiotApiClient riotApiClient, IAccountRepository accountRepository, ITokenBucketLimiter rateLimiter)
     : IAccountLinkingService
 {
     private const string RankedSoloQueueType = "RANKED_SOLO_5x5";
@@ -31,11 +37,11 @@ public sealed class AccountLinkingService(IRiotApiClient riotApiClient, IAccount
         var normalizedRegion = SupportedRegion;
 
         var accountDto = await ResolveAsync(
-            riotApiClient.GetAccountByRiotIdAsync(gameName, tagLine, cancellationToken),
+            ct => riotApiClient.GetAccountByRiotIdAsync(gameName, tagLine, ct), cancellationToken,
             () => new AccountNotFoundException(gameName, tagLine));
 
         var summonerDto = await ResolveAsync(
-            riotApiClient.GetSummonerByPuuidAsync(accountDto.Puuid, cancellationToken),
+            ct => riotApiClient.GetSummonerByPuuidAsync(accountDto.Puuid, ct), cancellationToken,
             () => new AccountNotFoundException(gameName, tagLine));
 
         var leagueEntries = await ResolveLeagueEntriesAsync(accountDto.Puuid, cancellationToken);
@@ -85,10 +91,27 @@ public sealed class AccountLinkingService(IRiotApiClient riotApiClient, IAccount
         return account;
     }
 
-    private static async Task<T> ResolveAsync<T>(
-        Task<RiotApiResult<T>> resultTask, Func<AccountLinkingException> notFoundFactory)
+    /// <summary>
+    /// A 429 is reported to the limiter so later calls back off, then surfaced to the caller instead of
+    /// retried: the user is waiting on this request.
+    /// </summary>
+    private async Task<RiotApiResult<T>> CallAsync<T>(
+        Func<CancellationToken, Task<RiotApiResult<T>>> call, CancellationToken cancellationToken)
     {
-        var result = await resultTask;
+        await rateLimiter.WaitForSlotAsync(cancellationToken);
+        var result = await call(cancellationToken);
+        if (result is RiotApiResult<T>.RateLimited rateLimited)
+        {
+            rateLimiter.ReportRateLimited(rateLimited.RetryAfter);
+        }
+
+        return result;
+    }
+
+    private async Task<T> ResolveAsync<T>(
+        Func<CancellationToken, Task<RiotApiResult<T>>> call, CancellationToken cancellationToken, Func<AccountLinkingException> notFoundFactory)
+    {
+        var result = await CallAsync(call, cancellationToken);
         return result switch
         {
             RiotApiResult<T>.Success success => success.Value,
@@ -102,7 +125,7 @@ public sealed class AccountLinkingService(IRiotApiClient riotApiClient, IAccount
     private async Task<IReadOnlyList<LeagueEntryDto>> ResolveLeagueEntriesAsync(
         string puuid, CancellationToken cancellationToken)
     {
-        var result = await riotApiClient.GetLeagueEntriesByPuuidAsync(puuid, cancellationToken);
+        var result = await CallAsync(ct => riotApiClient.GetLeagueEntriesByPuuidAsync(puuid, ct), cancellationToken);
         return result switch
         {
             RiotApiResult<IReadOnlyList<LeagueEntryDto>>.Success success => success.Value,

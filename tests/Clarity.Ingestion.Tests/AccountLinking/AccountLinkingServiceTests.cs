@@ -1,6 +1,7 @@
 ﻿using Clarity.Ingestion.AccountLinking;
 using Clarity.Ingestion.RiotApi;
 using Clarity.Ingestion.RiotApi.Models;
+using Clarity.Ingestion.Tests.MatchIngestion;
 
 namespace Clarity.Ingestion.Tests.AccountLinking;
 
@@ -42,7 +43,7 @@ public sealed class AccountLinkingServiceTests
     public async Task LinkAccountAsync_NewAccount_CreatesExactlyOneRowWithCorrectData()
     {
         var repository = new FakeAccountRepository();
-        var service = new AccountLinkingService(SuccessfulClient(), repository);
+        var service = new AccountLinkingService(SuccessfulClient(), repository, new NoOpTokenBucketLimiter());
         var playerId = Guid.CreateVersion7();
 
         var account = await service.LinkAccountAsync(playerId, "Faded Sky", "EUW", "euw1");
@@ -62,7 +63,7 @@ public sealed class AccountLinkingServiceTests
     public async Task LinkAccountAsync_RegionUppercase_NormalizesToLowercaseEuw1()
     {
         var repository = new FakeAccountRepository();
-        var service = new AccountLinkingService(SuccessfulClient(), repository);
+        var service = new AccountLinkingService(SuccessfulClient(), repository, new NoOpTokenBucketLimiter());
 
         var account = await service.LinkAccountAsync(Guid.CreateVersion7(), "Faded Sky", "EUW", "EUW1");
 
@@ -77,7 +78,7 @@ public sealed class AccountLinkingServiceTests
         // proving region rejection happens before any Riot API call.
         var client = new FakeRiotApiClient();
         var repository = new FakeAccountRepository();
-        var service = new AccountLinkingService(client, repository);
+        var service = new AccountLinkingService(client, repository, new NoOpTokenBucketLimiter());
 
         var exception = await Assert.ThrowsAsync<UnsupportedRegionException>(
             () => service.LinkAccountAsync(Guid.CreateVersion7(), "Faded Sky", "EUW", "na1"));
@@ -103,7 +104,7 @@ public sealed class AccountLinkingServiceTests
             LinkedAtUtc = DateTimeOffset.UtcNow.AddDays(-30),
             SummonerLevel = 100,
         });
-        var service = new AccountLinkingService(SuccessfulClient(), repository);
+        var service = new AccountLinkingService(SuccessfulClient(), repository, new NoOpTokenBucketLimiter());
 
         var account = await service.LinkAccountAsync(playerId, "Faded Sky", "EUW", "euw1");
 
@@ -129,7 +130,7 @@ public sealed class AccountLinkingServiceTests
             LinkedAtUtc = DateTimeOffset.UtcNow,
             SummonerLevel = 250,
         });
-        var service = new AccountLinkingService(SuccessfulClient(), repository);
+        var service = new AccountLinkingService(SuccessfulClient(), repository, new NoOpTokenBucketLimiter());
         var requestingPlayerId = Guid.CreateVersion7();
 
         var exception = await Assert.ThrowsAsync<AccountAlreadyLinkedException>(
@@ -144,7 +145,7 @@ public sealed class AccountLinkingServiceTests
     public async Task LinkAccountAsync_RiotIdNotFound_ThrowsAccountNotFoundException()
     {
         var client = new FakeRiotApiClient { AccountResult = new RiotApiResult<AccountDto>.NotFound() };
-        var service = new AccountLinkingService(client, new FakeAccountRepository());
+        var service = new AccountLinkingService(client, new FakeAccountRepository(), new NoOpTokenBucketLimiter());
 
         await Assert.ThrowsAsync<AccountNotFoundException>(
             () => service.LinkAccountAsync(Guid.CreateVersion7(), "Nobody", "0000", "euw1"));
@@ -157,11 +158,38 @@ public sealed class AccountLinkingServiceTests
         {
             AccountResult = new RiotApiResult<AccountDto>.RateLimited(TimeSpan.FromSeconds(5)),
         };
-        var service = new AccountLinkingService(client, new FakeAccountRepository());
+        var service = new AccountLinkingService(client, new FakeAccountRepository(), new NoOpTokenBucketLimiter());
 
         var exception = await Assert.ThrowsAsync<RiotApiRateLimitedException>(
             () => service.LinkAccountAsync(Guid.CreateVersion7(), "Faded Sky", "EUW", "euw1"));
 
         Assert.Equal(TimeSpan.FromSeconds(5), exception.RetryAfter);
+    }
+
+    [Fact]
+    public async Task LinkAccountAsync_WaitsForTheRateLimiterBeforeEachRiotCall()
+    {
+        var limiter = new NoOpTokenBucketLimiter();
+        var service = new AccountLinkingService(SuccessfulClient(), new FakeAccountRepository(), limiter);
+
+        await service.LinkAccountAsync(Guid.CreateVersion7(), "Faded Sky", "EUW", "euw1");
+
+        Assert.Equal(3, limiter.WaitForSlotCallCount);
+    }
+
+    [Fact]
+    public async Task LinkAccountAsync_RiotApiRateLimited_ReportsItToTheRateLimiter()
+    {
+        var limiter = new NoOpTokenBucketLimiter();
+        var client = new FakeRiotApiClient
+        {
+            AccountResult = new RiotApiResult<AccountDto>.RateLimited(TimeSpan.FromSeconds(5)),
+        };
+        var service = new AccountLinkingService(client, new FakeAccountRepository(), limiter);
+
+        await Assert.ThrowsAsync<RiotApiRateLimitedException>(
+            () => service.LinkAccountAsync(Guid.CreateVersion7(), "Faded Sky", "EUW", "euw1"));
+
+        Assert.Equal(1, limiter.ReportRateLimitedCallCount);
     }
 }
