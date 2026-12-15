@@ -22,7 +22,8 @@ namespace Clarity.Analysis.Decisions;
 /// - Nine "specific" detectors (gank, countergank, invade, counterjungle, objective contest, recall,
 ///   reset, dive, chase) each require their own distinct ground-truth evidence and run unconditionally.
 ///   Three genuinely-overlapping pairs are made mutually exclusive at the source: Gank/Countergank
-///   (<see cref="GankDetector"/> excludes any kill <see cref="CountergankDetector"/> can also explain)
+///   (<see cref="GankDetector"/> excludes any kill or observer death <see cref="CountergankDetector"/>
+///   can also explain)
 ///   and Invade/Counterjungle (<see cref="InvadeDetector"/> excludes any crossing
 ///   <see cref="CounterjungleDetector"/> can also explain) — both cases are literally the same single
 ///   action mislabeled two ways. Dive/Chase are deliberately NOT excluded from co-occurring with
