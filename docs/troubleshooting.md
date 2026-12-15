@@ -8,9 +8,9 @@ triggered automatically.
 
 ## Ingestion is rate-limited by Riot
 
-**Symptom:** match ingestion (`POST /api/v1/accounts/{id}/ingest`, or the worker's hourly recurring
-job) is slow or stalls; logs show `RiotApiRateLimitedException` / a 503 response with a `Retry-After`
-header.
+**Symptom:** match ingestion (a sync run started by `POST /api/v1/accounts/{id}/ingest` or account
+linking, or the worker's hourly recurring job) is slow; a run stays in `Fetching` with
+`matchesFetched` advancing slowly. Account linking itself can return 503 with a `Retry-After` header.
 
 **Why:** `Clarity.Ingestion.RateLimiting`'s token-bucket limiter is deliberately conservative about
 Riot's own per-key rate limits (Phase 6) — this is expected behavior under sustained ingestion load,
@@ -19,7 +19,7 @@ not a bug.
 **Diagnose:**
 
 ```bash
-docker compose -f infrastructure/docker-compose.yml -f infrastructure/docker-compose.override.yml logs api worker | grep -i "rate limit"
+docker compose -f infrastructure/docker-compose.yml -f infrastructure/docker-compose.override.yml logs worker | grep -i "rate limit"
 ```
 
 Look for `"Rate limited by Riot; backing off {RetryAfter} before retrying."` (logged by
@@ -28,8 +28,61 @@ automatically. If ingestion never recovers, check the actual Riot API key's rate
 https://developer.riotgames.com/ — a personal development key has a much lower limit than a
 production key.
 
-**Manual fix:** none needed for transient backoff. If a specific account is permanently stuck,
-retrigger it directly: `POST /api/v1/accounts/{accountId}/ingest` with a valid JWT.
+**Manual fix:** none needed for transient backoff. Only the worker calls Riot's match endpoints, so
+throttling shows up in the worker's logs and in the run's progress counters, never as an API error.
+If an account is stuck, see the next entry.
+
+## A sync or analysis run is stuck or failed
+
+**Symptom:** `GET /api/v1/analysis/{runId}` keeps returning `Queued`, `Fetching` or `Analyzing` with an
+`updatedAtUtc` that no longer moves, or ends `Failed` / `PartiallyCompleted`.
+
+**How runs work:** the API stores the run in `analysis.analysis_runs` and enqueues a Hangfire job into
+the `hangfire` schema. The worker executes it and writes progress after every match and step. See
+`docs/architecture.md`, "Asynchronous sync and analysis runs".
+
+**Diagnose:**
+
+```sql
+-- The run itself
+select status, current_step, matches_total, matches_fetched, matches_to_analyze, matches_analyzed,
+       matches_failed, failures, error_code, updated_at_utc
+from analysis.analysis_runs where id = '<runId>';
+
+-- Its Hangfire job (state: Enqueued, Processing, Succeeded, Failed, Deleted)
+select j.id, j.statename, j.createdat from hangfire.job j
+where j.arguments::text like '%<runId>%';
+```
+
+```bash
+docker compose -f infrastructure/docker-compose.yml -f infrastructure/docker-compose.override.yml logs worker | grep "<runId>"
+```
+
+- **`Queued`, job `Enqueued`:** no worker is running or the worker can't reach Postgres. Check
+  `docker compose ps worker` and the worker's `/health`.
+- **Active, `updated_at_utc` frozen, job `Processing`:** the worker died mid-run. Hangfire re-runs the
+  job when a worker comes back, and the run restarts from its first step (safe: stored matches and
+  analyzed participants are skipped).
+- **Active, no job row or job `Failed`/`Deleted`:** the job is lost. Nothing to do by hand: 30 minutes
+  after the last progress write, the next sync request for that account marks the run
+  `Failed`/`Interrupted` and starts a new one.
+- **`Failed`:** `error_code` says why. `RiotApiUnavailable` / `RiotDataUnreadable`: the match id list
+  could not be fetched (Riot outage, invalid or expired `RIOT_API_KEY`). `AllMatchesFailed`: every
+  match failed, look at the worker log lines for each `riotMatchId` in `failures`. `AccountNotFound`:
+  the account was unlinked while the run was queued. `EnqueueFailed`: the API could not write to
+  Hangfire's storage (check the API logs). `Internal`: unexpected exception, logged by the worker as
+  `Analysis run {RunId} failed`.
+- **`PartiallyCompleted`:** `failures` lists each failed match (`FetchMatch`, `AnalyzeMatch`) and each
+  failed player-level step (`Profile`, `Patterns`, `ChampionRecommendations`). Failed matches are
+  retried by the next sync, or by `POST /api/v1/analysis/run` for analysis failures. The worker log
+  has the exception for each one.
+
+**Manual fix:** start a new run with `POST /api/v1/accounts/{accountId}/ingest`. While a run is
+active, that returns the same run instead of starting another. Never delete `analysis_runs` rows
+or Hangfire jobs by hand to "unstick" an account; the 30-minute takeover handles lost runs.
+
+**`analysis.analysis_runs` does not exist** (`42P01` in the API or worker logs): the
+`AddAnalysisRuns` migration has not been applied. See "Database migration failure" below.
 
 ## Database migration failure
 

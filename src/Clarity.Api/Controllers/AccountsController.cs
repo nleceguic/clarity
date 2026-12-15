@@ -13,14 +13,10 @@ namespace Clarity.Api.Controllers;
 public sealed class AccountsController(
     IAccountLinkingService accountLinkingService,
     IAccountRepository accountRepository,
-    IMatchIngestionJob matchIngestionJob,
-    IMatchAnalysisRunner matchAnalysisRunner,
-    IPlayerProfileCalculator playerProfileCalculator,
-    IPlayerAnalysisRunner playerAnalysisRunner,
-    IChampionRecommendationCalculator championRecommendationCalculator,
+    IAnalysisRunScheduler analysisRunScheduler,
     ILogger<AccountsController> logger) : ClarityControllerBase
 {
-    /// <summary>Default match count for on-demand ingestion when the caller doesn't specify one — mirrors <see cref="IMatchIngestionJob.IngestRecentMatchesAsync"/>'s own default.</summary>
+    /// <summary>Default match count for a sync when the caller doesn't specify one — mirrors <see cref="IMatchIngestionJob.IngestRecentMatchesAsync"/>'s own default.</summary>
     private const int DefaultIngestCount = 20;
 
     [HttpGet]
@@ -40,6 +36,11 @@ public sealed class AccountsController(
         return Ok(response);
     }
 
+    /// <summary>
+    /// Starts a sync for the account and returns 202 at once with the run's state and a Location to poll
+    /// (GET /api/v1/analysis/{runId}). Clarity.Worker fetches and analyzes the matches. If the account
+    /// already has an active run, that run is returned instead of starting a second one.
+    /// </summary>
     [HttpPost("{id:guid}/ingest")]
     public async Task<IActionResult> Ingest(Guid id, [FromQuery] int? count, CancellationToken cancellationToken)
     {
@@ -59,63 +60,9 @@ public sealed class AccountsController(
             return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Not your account", detail: Messages.NotYourAccount(GetLocale()));
         }
 
-        var locale = GetLocale();
         var effectiveCount = count is > 0 ? count.Value : DefaultIngestCount;
-        var result = await matchIngestionJob.IngestRecentMatchesAsync(id, effectiveCount, cancellationToken);
-
-        // Reconstruction + decision detection, on demand, right after ingestion — rather than
-        // waiting for Worker's hourly recurring job to get around to it. Best-effort per match: one
-        // bad match's analysis failing shouldn't fail the whole ingest response.
-        var matchesAnalyzed = 0;
-        foreach (var matchId in result.NewlyIngestedMatchIds)
-        {
-            try
-            {
-                if (await matchAnalysisRunner.AnalyzeAsync(matchId, cancellationToken))
-                {
-                    matchesAnalyzed++;
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Analysis failed for match {MatchId} — leaving it un-analyzed for the next attempt.", matchId);
-            }
-        }
-
-        if (matchesAnalyzed > 0)
-        {
-            try
-            {
-                // Patterns key off PlayerProfile existing (Spec §16/§18 dependency) — recompute the
-                // profile first so the pattern run below isn't gated on a still-missing row.
-                await playerProfileCalculator.RecomputeAsync(callerPlayerId, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "PlayerProfile recomputation failed for player {PlayerId}.", callerPlayerId);
-            }
-
-            try
-            {
-                await playerAnalysisRunner.RunAsync(callerPlayerId, locale, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Pattern recomputation failed for player {PlayerId} after ingesting {MatchCount} newly-analyzed matches.", callerPlayerId, matchesAnalyzed);
-            }
-
-            try
-            {
-                await championRecommendationCalculator.RecomputeAsync(callerPlayerId, locale, cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Champion recommendation generation failed for player {PlayerId}.", callerPlayerId);
-            }
-        }
-
-        return Ok(new IngestMatchesResponse(
-            result.CandidateMatchIds, result.NewMatchesIngested, result.AlreadyIngested, result.SkippedNonRanked, result.SkippedNotFound, matchesAnalyzed));
+        var start = await analysisRunScheduler.StartSyncAsync(callerPlayerId, id, effectiveCount, cancellationToken);
+        return Accepted(AnalysisController.RunLocation(start.Run.Id), AnalysisRunResponseMapper.ToResponse(start.Run, GetLocale()));
     }
 
     [HttpPost("link")]
@@ -144,7 +91,8 @@ public sealed class AccountsController(
                 ? null
                 : new CurrentRankResponse(account.CurrentRankTier, account.CurrentRankDivision!, account.CurrentRankLeaguePoints!.Value);
 
-            return Ok(new LinkAccountResponse(account.Id, account.Puuid, account.SummonerLevel, currentRank));
+            var analysisRunId = await TryStartSyncAfterLinkAsync(playerId, account.Id, cancellationToken);
+            return Ok(new LinkAccountResponse(account.Id, account.Puuid, account.SummonerLevel, currentRank, analysisRunId));
         }
         catch (UnsupportedRegionException ex)
         {
@@ -170,6 +118,21 @@ public sealed class AccountsController(
         catch (RiotApiUnexpectedResponseException)
         {
             return StatusCode(StatusCodes.Status502BadGateway, new { message = Messages.RiotApiUnexpectedResponse(locale) });
+        }
+    }
+
+    /// <summary>Linking triggers the same sync as POST /ingest. A failure to queue it doesn't undo the link.</summary>
+    private async Task<Guid?> TryStartSyncAfterLinkAsync(Guid playerId, Guid accountId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var start = await analysisRunScheduler.StartSyncAsync(playerId, accountId, DefaultIngestCount, cancellationToken);
+            return start.Run.Id;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Account {AccountId} was linked but its first sync could not be queued.", accountId);
+            return null;
         }
     }
 }

@@ -36,6 +36,8 @@ public sealed class ClarityDbContext(DbContextOptions<ClarityDbContext> options)
     public DbSet<ChampionProfile> ChampionProfiles => Set<ChampionProfile>();
     public DbSet<ChampionRecommendation> ChampionRecommendations => Set<ChampionRecommendation>();
 
+    public DbSet<AnalysisRun> AnalysisRuns => Set<AnalysisRun>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(ClarityDbContext).Assembly);

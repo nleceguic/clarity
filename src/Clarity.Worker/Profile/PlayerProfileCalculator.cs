@@ -10,8 +10,9 @@ using Clarity.Ingestion.RiotApi.Models;
 using Clarity.Persistence;
 using Clarity.Persistence.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
-namespace Clarity.Api.Services;
+namespace Clarity.Worker.Profile;
 
 public interface IPlayerProfileCalculator
 {
@@ -32,8 +33,7 @@ public interface IPlayerProfileCalculator
 /// The "Phase 14+ caller" <see cref="PlayerPerformanceProfile"/> and <see cref="PlayerStyleProfile"/>'s
 /// own doc comments describe as their missing wiring: maps already-persisted reconstructed timelines,
 /// raw match JSON, and decision points into the shapes those two pure engines expect, then upserts the
-/// result. On-demand duplicate of what a batch Worker job would do, matching this file's siblings
-/// (<see cref="MatchAnalysisRunner"/>, <see cref="PlayerAnalysisRunner"/>).
+/// result. Run by <c>AnalysisRunJob</c> after a run's matches are analyzed.
 /// </summary>
 public sealed class PlayerProfileCalculator(
     ClarityDbContext dbContext,

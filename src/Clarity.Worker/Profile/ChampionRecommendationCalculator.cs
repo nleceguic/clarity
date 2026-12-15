@@ -2,8 +2,9 @@
 using Clarity.Domain.Entities;
 using Clarity.Domain.ValueObjects;
 using Clarity.Persistence.Repositories;
+using Microsoft.Extensions.Logging;
 
-namespace Clarity.Api.Services;
+namespace Clarity.Worker.Profile;
 
 public interface IChampionRecommendationCalculator
 {
@@ -17,9 +18,7 @@ public interface IChampionRecommendationCalculator
 /// The missing "Phase 14+ caller" for <see cref="FitScoreEngine"/>/<see cref="RecommendationBucketer"/>
 /// (Spec §18.2) — reuses <see cref="IPlayerProfileCalculator"/>'s already-computed performance/style
 /// profile rather than re-deriving it, and runs the deterministic Fit Score formula against every
-/// seeded <see cref="ChampionProfile"/>. On-demand duplicate of what a batch Worker job would do,
-/// matching this file's siblings (<see cref="MatchAnalysisRunner"/>, <see cref="PlayerAnalysisRunner"/>,
-/// <see cref="PlayerProfileCalculator"/>).
+/// seeded <see cref="ChampionProfile"/>. Run by <c>AnalysisRunJob</c> as the last step of every run.
 /// </summary>
 public sealed class ChampionRecommendationCalculator(
     IPlayerProfileCalculator playerProfileCalculator,

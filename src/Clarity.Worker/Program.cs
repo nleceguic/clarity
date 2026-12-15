@@ -8,11 +8,13 @@ using Clarity.Analysis.Prevention;
 using Clarity.Ingestion.MatchIngestion;
 using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
+using Clarity.Ingestion.Runs;
 using Clarity.Persistence;
 using Clarity.Persistence.Repositories;
 using Clarity.Worker.Adapters;
 using Clarity.Worker.Analysis;
 using Clarity.Worker.Jobs;
+using Clarity.Worker.Profile;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.EntityFrameworkCore;
@@ -101,6 +103,18 @@ builder.Services.AddScoped<IRootCauseRepository, RootCauseRepository>();
 builder.Services.AddScoped<IPreventionRuleRepository, PreventionRuleRepository>();
 builder.Services.AddScoped<IAnalysisPipelineOrchestrator, AnalysisPipelineOrchestrator>();
 builder.Services.AddScoped<DecisionKnowledgeBackfillJob>();
+
+builder.Services.AddScoped<IPlayerProfileRepository, PlayerProfileRepository>();
+builder.Services.AddScoped<IChampionProfileRepository, ChampionProfileRepository>();
+builder.Services.AddScoped<IChampionRecommendationRepository, ChampionRecommendationRepository>();
+builder.Services.AddScoped<IPlayerProfileCalculator, PlayerProfileCalculator>();
+builder.Services.AddScoped<IChampionRecommendationCalculator, ChampionRecommendationCalculator>();
+
+// Runs the API enqueues (POST /accounts/{id}/ingest, account linking, POST /analysis/run). Hangfire
+// resolves the job by its interface, which is what the API serialized into the queue.
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IAnalysisRunRepository, AnalysisRunRepository>();
+builder.Services.AddScoped<IAnalysisRunJob, AnalysisRunJob>();
 
 // Liveness only (Predicate = _ => false below skips every check, so none need registering here) —
 // Worker serves no user-facing requests, so there's no load-balancer readiness decision to make;

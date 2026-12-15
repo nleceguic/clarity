@@ -21,6 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Clarity.Worker\Clarity.Worker.csproj" />
+    <!-- Read-side assertions on what the Worker wrote (DecisionKnowledgeSnapshotTests reads through MatchesController). -->
+    <ProjectReference Include="..\..\src\Clarity.Api\Clarity.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -28,6 +30,9 @@
     <Compile Include="..\Clarity.Api.IntegrationTests\PostgresFixture.cs" Link="PostgresFixture.cs" />
     <Compile Include="..\Clarity.Api.IntegrationTests\PostgresCollection.cs" Link="PostgresCollection.cs" />
     <Compile Include="..\Clarity.Api.IntegrationTests\FixtureMatchSeeder.cs" Link="FixtureMatchSeeder.cs" />
+    <Compile Include="..\Clarity.Api.IntegrationTests\TestAuthentication.cs" Link="TestAuthentication.cs" />
+    <Compile Include="..\Clarity.Api.IntegrationTests\Fakes\FixtureHttpMessageHandler.cs" Link="Fakes\FixtureHttpMessageHandler.cs" />
+    <Compile Include="..\Clarity.Api.IntegrationTests\Fakes\SingleClientHttpClientFactory.cs" Link="Fakes\SingleClientHttpClientFactory.cs" />
     <Content Include="..\Clarity.Analysis.FixtureTests\Decisions\Fixtures\match.json;..\Clarity.Analysis.FixtureTests\Decisions\Fixtures\timeline.json">
       <Link>Fixtures\Decisions\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

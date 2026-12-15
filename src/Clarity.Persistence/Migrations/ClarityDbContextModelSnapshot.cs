@@ -175,6 +175,110 @@ namespace Clarity.Persistence.Migrations
                     b.ToTable("alternatives", "analysis");
                 });
 
+            modelBuilder.Entity("Clarity.Domain.Entities.AnalysisRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at_utc");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at_utc");
+
+                    b.Property<string>("CurrentStep")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("current_step");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("Failures")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("failures");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("MatchesAnalyzed")
+                        .HasColumnType("integer")
+                        .HasColumnName("matches_analyzed");
+
+                    b.Property<int>("MatchesFailed")
+                        .HasColumnType("integer")
+                        .HasColumnName("matches_failed");
+
+                    b.Property<int>("MatchesFetched")
+                        .HasColumnType("integer")
+                        .HasColumnName("matches_fetched");
+
+                    b.Property<int>("MatchesSkipped")
+                        .HasColumnType("integer")
+                        .HasColumnName("matches_skipped");
+
+                    b.Property<int?>("MatchesToAnalyze")
+                        .HasColumnType("integer")
+                        .HasColumnName("matches_to_analyze");
+
+                    b.Property<int?>("MatchesTotal")
+                        .HasColumnType("integer")
+                        .HasColumnName("matches_total");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<int>("RequestedMatchCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("requested_match_count");
+
+                    b.Property<DateTimeOffset?>("StartedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at_utc");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at_utc");
+
+                    b.HasKey("Id")
+                        .HasName("pk_analysis_runs");
+
+                    b.HasIndex(new[] { "PlayerId" }, "ix_analysis_runs_player_id")
+                        .HasDatabaseName("ix_analysis_runs_player_id");
+
+                    b.HasIndex(new[] { "AccountId" }, "ux_analysis_runs_active_account")
+                        .IsUnique()
+                        .HasDatabaseName("ux_analysis_runs_active_account")
+                        .HasFilter("status IN ('Queued', 'Fetching', 'Analyzing')");
+
+                    b.HasIndex(new[] { "PlayerId" }, "ux_analysis_runs_active_recompute_player")
+                        .IsUnique()
+                        .HasDatabaseName("ux_analysis_runs_active_recompute_player")
+                        .HasFilter("kind = 'Recompute' AND status IN ('Queued', 'Fetching', 'Analyzing')");
+
+                    b.ToTable("analysis_runs", "analysis");
+                });
+
             modelBuilder.Entity("Clarity.Domain.Entities.ChampionProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1208,6 +1312,22 @@ namespace Clarity.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_alternatives_decision_points_decision_point_id");
+                });
+
+            modelBuilder.Entity("Clarity.Domain.Entities.AnalysisRun", b =>
+                {
+                    b.HasOne("Clarity.Domain.Entities.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_analysis_runs_accounts_account_id");
+
+                    b.HasOne("Clarity.Domain.Entities.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_analysis_runs_players_player_id");
                 });
 
             modelBuilder.Entity("Clarity.Domain.Entities.ChampionRecommendation", b =>

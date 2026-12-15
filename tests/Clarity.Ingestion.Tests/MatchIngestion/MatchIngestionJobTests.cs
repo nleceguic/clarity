@@ -80,6 +80,106 @@ public sealed class MatchIngestionJobTests
         Assert.Contains(matchRepository.AddedMatches, a => a.Match.RiotMatchId == matchIds[1]);
     }
 
+    private static Account FixtureAccount(string puuid) => new()
+    {
+        Id = Guid.CreateVersion7(),
+        PlayerId = Guid.CreateVersion7(),
+        Puuid = puuid,
+        RiotGameName = puuid,
+        RiotTagLine = "EUW",
+        Region = "euw1",
+        LinkedAtUtc = DateTimeOffset.UtcNow,
+        SummonerLevel = 100,
+    };
+
+    private static MatchIngestionJob BuildJob(
+        Func<HttpRequestMessage, HttpResponseMessage> responder, FakeAccountRepository accountRepository,
+        FakeMatchRepository matchRepository, FakeParticipantRepository participantRepository)
+    {
+        var httpClient = new HttpClient(new FixtureHttpMessageHandler(responder));
+        var riotClient = new RiotApiClient(
+            new SingleClientHttpClientFactory(httpClient),
+            Options.Create(new RiotApiOptions { ApiKey = "test-key", PlatformRegion = "euw1", ContinentalRegion = "europe" }));
+
+        return new MatchIngestionJob(
+            riotClient, accountRepository, matchRepository, participantRepository, new NoOpTokenBucketLimiter(),
+            new MatchIngestionOptions(), NullLogger<MatchIngestionJob>.Instance);
+    }
+
+    [Fact]
+    public async Task IngestRecentMatchesAsync_MatchStoredByAnotherLinkedAccount_LinksThisAccountFromStoredJson()
+    {
+        // puuid-p1 and puuid-p2 both played in match_full.json.
+        var matchIds = new[] { "NA1_3000000001" };
+        var firstAccount = FixtureAccount("puuid-p1");
+        var secondAccount = FixtureAccount("puuid-p2");
+        var accountRepository = new FakeAccountRepository();
+        accountRepository.Seed(firstAccount);
+        accountRepository.Seed(secondAccount);
+        var matchRepository = new FakeMatchRepository();
+        var participantRepository = new FakeParticipantRepository();
+        var requestedPaths = new List<string>();
+        var responder = FixedResponder(matchIds);
+        var job = BuildJob(
+            request =>
+            {
+                requestedPaths.Add(request.RequestUri!.AbsolutePath);
+                return responder(request);
+            },
+            accountRepository, matchRepository, participantRepository);
+
+        await job.IngestRecentMatchesAsync(firstAccount.Id, count: 1);
+        requestedPaths.Clear();
+        var second = await job.IngestRecentMatchesAsync(secondAccount.Id, count: 1);
+
+        var matchId = Assert.Single(matchRepository.AddedMatches).Match.Id;
+        Assert.Equal(0, second.NewMatchesIngested);
+        Assert.Equal(1, second.AlreadyIngested);
+        Assert.Empty(second.NewlyIngestedMatchIds);
+        Assert.Equal([matchId], second.LinkedExistingMatchIds);
+        Assert.Equal(["puuid-p1", "puuid-p2"], participantRepository.AddedParticipants.Select(p => p.Puuid));
+        var linked = participantRepository.AddedParticipants[1];
+        Assert.Equal(secondAccount.Id, linked.AccountId);
+        Assert.Equal(matchId, linked.MatchId);
+        Assert.All(requestedPaths, path => Assert.EndsWith("/ids", path));
+    }
+
+    [Fact]
+    public async Task IngestRecentMatchesAsync_AccountAlreadyLinkedToStoredMatch_LinksNothing()
+    {
+        var matchIds = new[] { "NA1_3000000002" };
+        var account = FixtureAccount("puuid-p1");
+        var accountRepository = new FakeAccountRepository();
+        accountRepository.Seed(account);
+        var participantRepository = new FakeParticipantRepository();
+        var job = BuildJob(FixedResponder(matchIds), accountRepository, new FakeMatchRepository(), participantRepository);
+
+        await job.IngestRecentMatchesAsync(account.Id, count: 1);
+        var second = await job.IngestRecentMatchesAsync(account.Id, count: 1);
+
+        Assert.Empty(second.LinkedExistingMatchIds);
+        Assert.Single(participantRepository.AddedParticipants);
+    }
+
+    [Fact]
+    public async Task IngestRecentMatchesAsync_StoredMatchWithoutThisAccount_LinksNothing()
+    {
+        var matchIds = new[] { "NA1_3000000003" };
+        var player = FixtureAccount("puuid-p1");
+        var stranger = FixtureAccount("puuid-not-in-match");
+        var accountRepository = new FakeAccountRepository();
+        accountRepository.Seed(player);
+        accountRepository.Seed(stranger);
+        var participantRepository = new FakeParticipantRepository();
+        var job = BuildJob(FixedResponder(matchIds), accountRepository, new FakeMatchRepository(), participantRepository);
+
+        await job.IngestRecentMatchesAsync(player.Id, count: 1);
+        var second = await job.IngestRecentMatchesAsync(stranger.Id, count: 1);
+
+        Assert.Empty(second.LinkedExistingMatchIds);
+        Assert.Single(participantRepository.AddedParticipants);
+    }
+
     [Fact]
     public async Task IngestRecentMatchesAsync_AlreadyIngestedMatch_IsSkipped()
     {
@@ -173,6 +273,83 @@ public sealed class MatchIngestionJobTests
         Assert.Equal(1, result.NewMatchesIngested);
         Assert.Equal(1, result.SkippedNotFound);
         Assert.Contains(matchRepository.AddedMatches, a => a.Match.RiotMatchId == matchIds[1]);
+    }
+
+    private sealed class RecordingProgress : IMatchIngestionProgress
+    {
+        public List<string> Events { get; } = [];
+
+        public Task MatchListFetchedAsync(int candidateCount, int alreadyStoredCount, CancellationToken cancellationToken)
+        {
+            Events.Add($"list:{candidateCount}:{alreadyStoredCount}");
+            return Task.CompletedTask;
+        }
+
+        public Task MatchProcessedAsync(string riotMatchId, MatchFetchOutcome outcome, CancellationToken cancellationToken)
+        {
+            Events.Add($"{riotMatchId}:{outcome}");
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task IngestRecentMatchesAsync_OneMatchFailsAtRiot_MarksItFailedAndIngestsTheRest()
+    {
+        var matchIds = new[] { "NA1_5000000001", "NA1_5000000002", "NA1_5000000003" };
+
+        HttpResponseMessage Responder(HttpRequestMessage request)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/ids"))
+            {
+                return JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(matchIds));
+            }
+
+            if (path.EndsWith(matchIds[1] + "/timeline"))
+            {
+                return JsonResponse(HttpStatusCode.InternalServerError, "{}");
+            }
+
+            return path.EndsWith("timeline")
+                ? JsonResponse(HttpStatusCode.OK, LoadFixture("timeline_full.json"))
+                : JsonResponse(HttpStatusCode.OK, LoadFixture("match_full.json"));
+        }
+
+        var matchRepository = new FakeMatchRepository();
+        var accountId = Guid.CreateVersion7();
+        var job = BuildJob(Responder, matchRepository, accountId);
+        var progress = new RecordingProgress();
+
+        var result = await job.IngestRecentMatchesAsync(accountId, count: 3, progress: progress);
+
+        Assert.Equal(2, result.NewMatchesIngested);
+        Assert.Equal([matchIds[1]], result.FailedRiotMatchIds);
+        Assert.DoesNotContain(matchRepository.AddedMatches, a => a.Match.RiotMatchId == matchIds[1]);
+        Assert.Equal(
+            ["list:3:0", $"{matchIds[0]}:Stored", $"{matchIds[1]}:Failed", $"{matchIds[2]}:Stored"],
+            progress.Events);
+    }
+
+    [Fact]
+    public async Task IngestRecentMatchesAsync_UnparseableMatch_IsReportedAsFailedNotSkipped()
+    {
+        var matchIds = new[] { "NA1_6000000001" };
+
+        HttpResponseMessage Responder(HttpRequestMessage request) =>
+            request.RequestUri!.AbsolutePath.EndsWith("/ids")
+                ? JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(matchIds))
+                : JsonResponse(HttpStatusCode.OK, LoadFixture("match_malformed.json"));
+
+        var matchRepository = new FakeMatchRepository();
+        var accountId = Guid.CreateVersion7();
+        var job = BuildJob(Responder, matchRepository, accountId);
+        var progress = new RecordingProgress();
+
+        var result = await job.IngestRecentMatchesAsync(accountId, count: 1, progress: progress);
+
+        Assert.Equal(0, result.NewMatchesIngested);
+        Assert.Equal(matchIds, result.FailedRiotMatchIds);
+        Assert.Equal(["list:1:0", $"{matchIds[0]}:Failed"], progress.Events);
     }
 
     [Fact]

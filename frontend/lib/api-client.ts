@@ -267,7 +267,7 @@ export interface ChampionRecommendationResponse {
   generatedAtUtc: string;
 }
 
-// ---- GET/POST /api/v1/accounts, POST /api/v1/accounts/{id}/ingest — Clarity.Contracts/Accounts/*.cs ----
+// ---- GET/POST /api/v1/accounts — Clarity.Contracts/Accounts/*.cs ----
 export interface CurrentRankResponse {
   tier: string;
   division: string;
@@ -294,15 +294,55 @@ export interface LinkAccountResponse {
   puuid: string;
   summonerLevel: number;
   currentRank: CurrentRankResponse | null;
+  /** The sync linking started (or the account's already active one). Null only if it could not be queued. */
+  analysisRunId: string | null;
 }
 
-export interface IngestMatchesResponse {
-  candidateMatchIds: number;
-  newMatchesIngested: number;
-  alreadyIngested: number;
-  skippedNonRanked: number;
-  skippedNotFound: number;
+// ---- POST /api/v1/accounts/{id}/ingest (202), POST /api/v1/analysis/run (202), GET /api/v1/analysis/{id} — Clarity.Contracts/Analysis/AnalysisRunResponse.cs ----
+export type AnalysisRunKind = "Sync" | "Recompute";
+export type AnalysisRunStatus = "Queued" | "Fetching" | "Analyzing" | "Completed" | "PartiallyCompleted" | "Failed";
+export type AnalysisRunStep =
+  | "FetchingMatchList"
+  | "FetchingMatches"
+  | "AnalyzingMatches"
+  | "ComputingProfile"
+  | "ComputingPatterns"
+  | "ComputingChampionRecommendations";
+export type AnalysisRunFailureStage = "FetchMatch" | "AnalyzeMatch" | "Profile" | "Patterns" | "ChampionRecommendations";
+export type AnalysisRunErrorCode =
+  | "RiotApiUnavailable"
+  | "RiotDataUnreadable"
+  | "AccountNotFound"
+  | "AllMatchesFailed"
+  | "Interrupted"
+  | "EnqueueFailed"
+  | "Internal";
+
+export interface AnalysisRunFailureResponse {
+  stage: AnalysisRunFailureStage;
+  riotMatchId: string | null; // null for the player-level stages
+}
+
+/** Queued, Fetching and Analyzing are active; poll until the status is one of the other three. */
+export interface AnalysisRunResponse {
+  runId: string;
+  accountId: string | null; // null for Recompute runs
+  kind: AnalysisRunKind;
+  status: AnalysisRunStatus;
+  currentStep: AnalysisRunStep | null;
+  matchesTotal: number | null; // match ids Riot returned; null until known and for Recompute runs
+  matchesFetched: number;
+  matchesSkipped: number;
+  matchesToAnalyze: number | null; // null until analysis starts
   matchesAnalyzed: number;
+  matchesFailed: number;
+  failures: AnalysisRunFailureResponse[];
+  errorCode: AnalysisRunErrorCode | null; // set only when status is "Failed"
+  errorSummary: string | null; // localized by the API (X-Locale) when Failed or PartiallyCompleted
+  createdAtUtc: string;
+  startedAtUtc: string | null;
+  updatedAtUtc: string;
+  completedAtUtc: string | null;
 }
 
 /** Thrown by `apiFetch` for any non-2xx response so callers/SWR can distinguish "no data" from "request failed". */
@@ -388,6 +428,8 @@ export const api = {
   getAccounts: () => apiFetch<AccountSummaryResponse[]>("/api/v1/accounts"),
   linkAccount: (request: LinkAccountRequest) =>
     apiFetch<LinkAccountResponse>("/api/v1/accounts/link", { method: "POST", body: JSON.stringify(request) }),
+  /** Returns 202 at once with the account's new or already active sync run; poll it with getAnalysisRun. */
   ingestAccount: (accountId: string) =>
-    apiFetch<IngestMatchesResponse>(`/api/v1/accounts/${accountId}/ingest`, { method: "POST" }),
+    apiFetch<AnalysisRunResponse>(`/api/v1/accounts/${accountId}/ingest`, { method: "POST" }),
+  getAnalysisRun: (runId: string) => apiFetch<AnalysisRunResponse>(`/api/v1/analysis/${runId}`),
 };
