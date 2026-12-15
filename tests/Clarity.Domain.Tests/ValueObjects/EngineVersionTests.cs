@@ -24,4 +24,23 @@ public sealed class EngineVersionTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new EngineVersion(major, minor, patch));
     }
+
+    [Theory]
+    [InlineData("1.10.0", "1.2.0")]
+    [InlineData("2.0.0", "1.99.99")]
+    [InlineData("1.2.1", "1.2.0")]
+    public void CompareTo_ComparesComponentsNumerically_NotAsText(string newer, string older)
+    {
+        var (a, b) = (Parse(newer), Parse(older));
+
+        Assert.True(a > b);
+        Assert.True(b < a);
+        Assert.Equal(a, new[] { b, a }.Max());
+    }
+
+    private static EngineVersion Parse(string value)
+    {
+        var parts = value.Split('.').Select(int.Parse).ToArray();
+        return new EngineVersion(parts[0], parts[1], parts[2]);
+    }
 }

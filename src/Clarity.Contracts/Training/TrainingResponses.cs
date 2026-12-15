@@ -12,7 +12,7 @@ public sealed record TrainingGoalResponse(
     DateTimeOffset? AchievedAtUtc,
     PatternSnapshotResponse? CurrentPatternSnapshot);
 
-public sealed record PatternSnapshotResponse(string TaxonomyCode, string Trend, decimal Impact, int Occurrences);
+public sealed record PatternSnapshotResponse(string TaxonomyCode, string Trend, decimal Impact, decimal? Confidence, int Occurrences);
 
 /// <summary>POST /api/v1/training/goals — adopts an existing, already-generated <see cref="Clarity.Domain.Entities.PreventionRule"/> as an active goal (Spec §17.2's "Clarity proposes, the player commits").</summary>
 public sealed record CreateTrainingGoalRequest(Guid PreventionRuleId);

@@ -29,6 +29,9 @@ public sealed class Pattern
     /// <summary>Numeric impact score per REQ-PATTERN-001's acceptance criteria.</summary>
     public decimal Impact { get; set; }
 
+    /// <summary>Average confidence of the occurrences behind the pattern. Null for rows computed before it was stored.</summary>
+    public decimal? Confidence { get; set; }
+
     public Guid? RootCauseId { get; set; }
     public Guid? PreventionRuleId { get; set; }
 }

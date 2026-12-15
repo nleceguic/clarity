@@ -117,6 +117,16 @@ public sealed class AnalysisPipelineOrchestrator(
         await DetectScoreAndPersistDecisionsAsync(matchId, reconstructed, cancellationToken);
         RecordStageDuration("decisions", decisionsStopwatch);
 
+        // Only once both stages are written: a pass that throws leaves the participants pending.
+        var analyzedAt = DateTimeOffset.UtcNow;
+        foreach (var participant in await participantRepository.GetByMatchIdAsync(matchId, cancellationToken))
+        {
+            if (reconstructed.ParticipantFrameSeries.Any(s => s.Puuid == participant.Puuid))
+            {
+                await participantRepository.MarkAnalyzedAsync(participant.Id, CurrentAnalysisVersions.Value, analyzedAt, cancellationToken);
+            }
+        }
+
         return true;
     }
 
@@ -152,10 +162,11 @@ public sealed class AnalysisPipelineOrchestrator(
             }
 
             // Analysis rows are immutable (Spec §11) and nothing deletes them: a participant that already
-            // has knowledge keeps it, so running this stage again for the same match appends nothing.
-            if (await knowledgeStateRepository.AnyForParticipantAsync(participant.Id, cancellationToken))
+            // has knowledge from this engine version keeps it, so running this stage again appends
+            // nothing. An older version's rows stay; this version's are stored next to them.
+            if (await knowledgeStateRepository.AnyForParticipantAsync(participant.Id, PlayerKnowledgeEngine.CurrentEngineVersion, cancellationToken))
             {
-                logger.LogInformation("Participant {ParticipantId} already has knowledge states — not re-deriving them.", participant.Id);
+                logger.LogInformation("Participant {ParticipantId} already has knowledge states from this engine version — not re-deriving them.", participant.Id);
                 continue;
             }
 
@@ -203,10 +214,10 @@ public sealed class AnalysisPipelineOrchestrator(
                 continue;
             }
 
-            // Same rule as the knowledge stage: never append a second set of decision points.
-            if (await decisionPointRepository.AnyForParticipantAsync(participant.Id, cancellationToken))
+            // Same rule as the knowledge stage: never append a second set of decision points for one version.
+            if (await decisionPointRepository.AnyForParticipantAsync(participant.Id, DecisionPointDetector.CurrentEngineVersion, cancellationToken))
             {
-                logger.LogInformation("Participant {ParticipantId} already has decision points — not re-detecting them.", participant.Id);
+                logger.LogInformation("Participant {ParticipantId} already has decision points from this engine version — not re-detecting them.", participant.Id);
                 continue;
             }
 
@@ -385,6 +396,7 @@ public sealed class AnalysisPipelineOrchestrator(
                 GamesSampled = computed.GamesSampled,
                 Trend = computed.Trend,
                 Impact = computed.Impact,
+                Confidence = computed.Confidence,
             };
 
             await patternRepository.UpsertAsync(pattern, cancellationToken);
@@ -435,6 +447,7 @@ public sealed class AnalysisPipelineOrchestrator(
                 GamesSampled = pattern.GamesSampled,
                 Trend = pattern.Trend,
                 Impact = pattern.Impact,
+                Confidence = pattern.Confidence,
             },
             EvidenceRatios = new Dictionary<string, decimal>(),
         };

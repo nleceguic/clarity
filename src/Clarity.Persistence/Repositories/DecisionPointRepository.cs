@@ -1,4 +1,5 @@
 ﻿using Clarity.Domain.Entities;
+using Clarity.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Clarity.Persistence.Repositories;
@@ -8,14 +9,21 @@ public sealed record DecisionPointAggregate(
     DecisionPoint DecisionPoint, Decision? Decision, IReadOnlyList<Alternative> Alternatives,
     IReadOnlyList<Error> Errors, IReadOnlyList<Strength> Strengths);
 
+/// <summary>
+/// Every engine version's decision points stay stored (Spec §11); the participant-scoped reads return
+/// only the most recent version the participant has rows for.
+/// </summary>
 public interface IDecisionPointRepository
 {
     Task<DecisionPoint?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>The participant's decision points from its most recent engine version.</summary>
     Task<List<DecisionPoint>> GetByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default);
-    Task<bool> AnyForParticipantAsync(Guid participantId, CancellationToken cancellationToken = default);
+
+    Task<bool> AnyForParticipantAsync(Guid participantId, EngineVersion engineVersion, CancellationToken cancellationToken = default);
     Task AddAsync(DecisionPoint decisionPoint, CancellationToken cancellationToken = default);
 
-    /// <summary>Every decision point for a participant, each with its full aggregate — batched (not N+1) via one query per child type, then zipped in memory.</summary>
+    /// <summary>The participant's decision points from its most recent engine version, each with its full aggregate — batched (not N+1) via one query per child type, then zipped in memory.</summary>
     Task<List<DecisionPointAggregate>> GetAggregatesByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -37,14 +45,26 @@ public sealed class DecisionPointRepository(ClarityDbContext dbContext) : IDecis
     public Task<DecisionPoint?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         dbContext.DecisionPoints.SingleOrDefaultAsync(d => d.Id == id, cancellationToken);
 
-    public Task<List<DecisionPoint>> GetByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default) =>
-        dbContext.DecisionPoints
+    public async Task<List<DecisionPoint>> GetByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default) =>
+        LatestVersionOnly(await dbContext.DecisionPoints
             .Where(d => d.ParticipantId == participantId)
             .OrderBy(d => d.TimestampMs)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken));
 
-    public Task<bool> AnyForParticipantAsync(Guid participantId, CancellationToken cancellationToken = default) =>
-        dbContext.DecisionPoints.AnyAsync(d => d.ParticipantId == participantId, cancellationToken);
+    public Task<bool> AnyForParticipantAsync(Guid participantId, EngineVersion engineVersion, CancellationToken cancellationToken = default) =>
+        dbContext.DecisionPoints.AnyAsync(d => d.ParticipantId == participantId && d.EngineVersion == engineVersion, cancellationToken);
+
+    /// <summary>Keeps the rows of the highest engine version present. Versions are compared numerically in memory: the column holds "1.10.0" style text.</summary>
+    internal static List<DecisionPoint> LatestVersionOnly(List<DecisionPoint> decisionPoints)
+    {
+        if (decisionPoints.Count == 0)
+        {
+            return decisionPoints;
+        }
+
+        var latest = decisionPoints.Max(d => d.EngineVersion);
+        return decisionPoints.Where(d => d.EngineVersion == latest).ToList();
+    }
 
     public async Task AddAsync(DecisionPoint decisionPoint, CancellationToken cancellationToken = default)
     {
@@ -67,10 +87,7 @@ public sealed class DecisionPointRepository(ClarityDbContext dbContext) : IDecis
 
     public async Task<List<DecisionPointAggregate>> GetAggregatesByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default)
     {
-        var decisionPoints = await dbContext.DecisionPoints
-            .Where(d => d.ParticipantId == participantId)
-            .OrderBy(d => d.TimestampMs)
-            .ToListAsync(cancellationToken);
+        var decisionPoints = await GetByParticipantIdAsync(participantId, cancellationToken);
 
         if (decisionPoints.Count == 0)
         {

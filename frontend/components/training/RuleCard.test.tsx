@@ -12,6 +12,7 @@ const pattern: PatternResponse = {
   gamesSampled: 20,
   trend: "Stable",
   impact: 0.6,
+  confidence: 0.7,
   rootCause: null,
   preventionRule: {
     id: "r1",

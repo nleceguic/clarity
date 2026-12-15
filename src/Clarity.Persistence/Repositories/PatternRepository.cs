@@ -70,30 +70,73 @@ public sealed class PatternRepository(ClarityDbContext dbContext) : IPatternRepo
             existing.GamesSampled = pattern.GamesSampled;
             existing.Trend = pattern.Trend;
             existing.Impact = pattern.Impact;
+            existing.Confidence = pattern.Confidence;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    public Task<List<PlayerErrorRecord>> GetErrorRecordsForPlayerAsync(Guid playerId, CancellationToken cancellationToken = default) =>
-        (from account in dbContext.Accounts
-         where account.PlayerId == playerId
-         join participant in dbContext.Participants on account.Id equals participant.AccountId
-         join match in dbContext.Matches on participant.MatchId equals match.Id
-         join decisionPoint in dbContext.DecisionPoints on participant.Id equals decisionPoint.ParticipantId
-         join error in dbContext.Set<Error>() on decisionPoint.Id equals error.DecisionPointId
-         select new PlayerErrorRecord(match.Id, match.GameStartUtc, error.TaxonomyCode, error.Severity, error.Confidence))
-        .ToListAsync(cancellationToken);
+    /// <summary>Errors from each participant's most recent decision engine version only: older versions stay stored but are superseded.</summary>
+    public async Task<List<PlayerErrorRecord>> GetErrorRecordsForPlayerAsync(Guid playerId, CancellationToken cancellationToken = default)
+    {
+        var rows = await (from account in dbContext.Accounts
+                          where account.PlayerId == playerId
+                          join participant in dbContext.Participants on account.Id equals participant.AccountId
+                          join match in dbContext.Matches on participant.MatchId equals match.Id
+                          join decisionPoint in dbContext.DecisionPoints on participant.Id equals decisionPoint.ParticipantId
+                          join error in dbContext.Set<Error>() on decisionPoint.Id equals error.DecisionPointId
+                          select new
+                          {
+                              participant.Id,
+                              decisionPoint.EngineVersion,
+                              Record = new PlayerErrorRecord(match.Id, match.GameStartUtc, error.TaxonomyCode, error.Severity, error.Confidence),
+                          })
+            .ToListAsync(cancellationToken);
 
-    public Task<List<PlayerStrengthRecord>> GetStrengthRecordsForPlayerAsync(Guid playerId, CancellationToken cancellationToken = default) =>
-        (from account in dbContext.Accounts
-         where account.PlayerId == playerId
-         join participant in dbContext.Participants on account.Id equals participant.AccountId
-         join match in dbContext.Matches on participant.MatchId equals match.Id
-         join decisionPoint in dbContext.DecisionPoints on participant.Id equals decisionPoint.ParticipantId
-         join strength in dbContext.Set<Strength>() on decisionPoint.Id equals strength.DecisionPointId
-         select new PlayerStrengthRecord(match.Id, match.GameStartUtc, strength.Category, strength.Confidence))
-        .ToListAsync(cancellationToken);
+        var latest = await LatestDecisionVersionsAsync(rows.Select(r => r.Id), cancellationToken);
+        return rows.Where(r => r.EngineVersion == latest[r.Id]).Select(r => r.Record).ToList();
+    }
+
+    /// <summary>Strength-side mirror of <see cref="GetErrorRecordsForPlayerAsync"/>.</summary>
+    public async Task<List<PlayerStrengthRecord>> GetStrengthRecordsForPlayerAsync(Guid playerId, CancellationToken cancellationToken = default)
+    {
+        var rows = await (from account in dbContext.Accounts
+                          where account.PlayerId == playerId
+                          join participant in dbContext.Participants on account.Id equals participant.AccountId
+                          join match in dbContext.Matches on participant.MatchId equals match.Id
+                          join decisionPoint in dbContext.DecisionPoints on participant.Id equals decisionPoint.ParticipantId
+                          join strength in dbContext.Set<Strength>() on decisionPoint.Id equals strength.DecisionPointId
+                          select new
+                          {
+                              participant.Id,
+                              decisionPoint.EngineVersion,
+                              Record = new PlayerStrengthRecord(match.Id, match.GameStartUtc, strength.Category, strength.Confidence),
+                          })
+            .ToListAsync(cancellationToken);
+
+        var latest = await LatestDecisionVersionsAsync(rows.Select(r => r.Id), cancellationToken);
+        return rows.Where(r => r.EngineVersion == latest[r.Id]).Select(r => r.Record).ToList();
+    }
+
+    /// <summary>
+    /// The most recent decision engine version per participant, over all of its decision points: a newer
+    /// version that found no error (or no strength) still supersedes an older one that did.
+    /// </summary>
+    private async Task<Dictionary<Guid, EngineVersion>> LatestDecisionVersionsAsync(IEnumerable<Guid> participantIds, CancellationToken cancellationToken)
+    {
+        var ids = participantIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var versions = await dbContext.DecisionPoints
+            .Where(d => ids.Contains(d.ParticipantId))
+            .Select(d => new { d.ParticipantId, d.EngineVersion })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return versions.GroupBy(v => v.ParticipantId).ToDictionary(g => g.Key, g => g.Max(v => v.EngineVersion));
+    }
 
     public Task<Guid?> GetPlayerProfileIdAsync(Guid playerId, CancellationToken cancellationToken = default) =>
         dbContext.PlayerProfiles.Where(p => p.PlayerId == playerId).Select(p => (Guid?)p.Id).SingleOrDefaultAsync(cancellationToken);

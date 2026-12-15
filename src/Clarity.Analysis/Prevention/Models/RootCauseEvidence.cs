@@ -13,6 +13,9 @@ public sealed record PatternSummary
     public required int GamesSampled { get; init; }
     public required PatternTrend Trend { get; init; }
     public required decimal Impact { get; init; }
+
+    /// <summary>Average confidence of the occurrences behind the pattern; null when it was computed before this was stored.</summary>
+    public decimal? Confidence { get; init; }
 }
 
 /// <summary>

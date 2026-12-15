@@ -21,7 +21,7 @@ namespace Clarity.Analysis.Knowledge;
 /// </summary>
 public sealed class PlayerKnowledgeEngine : IPlayerKnowledgeEngine
 {
-    public static readonly EngineVersion CurrentEngineVersion = new(1, 0, 0);
+    public static readonly EngineVersion CurrentEngineVersion = new(1, 1, 0);
 
     public const string EnemyJunglerPositionSubject = KnowledgeSubjects.EnemyJunglerPosition;
     public const string EnemyWardNearbySubject = KnowledgeSubjects.EnemyWardNearby;

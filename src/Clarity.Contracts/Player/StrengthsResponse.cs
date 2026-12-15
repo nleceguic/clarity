@@ -8,4 +8,4 @@ public sealed record StrengthsResponse(
     int? MinimumRequired,
     IReadOnlyList<StrengthPatternResponse>? Strengths);
 
-public sealed record StrengthPatternResponse(string Category, int Occurrences, int GamesAffected, int GamesSampled, string Trend, decimal Impact);
+public sealed record StrengthPatternResponse(string Category, int Occurrences, int GamesAffected, int GamesSampled, string Trend, decimal Impact, decimal Confidence);

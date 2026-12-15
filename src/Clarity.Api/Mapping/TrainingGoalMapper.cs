@@ -23,7 +23,7 @@ internal static class TrainingGoalMapper
                 var pattern = await patternRepository.GetByIdAsync(rule.PatternId, cancellationToken);
                 if (pattern is not null)
                 {
-                    snapshot = new PatternSnapshotResponse(pattern.TaxonomyCode.ToString(), pattern.Trend.ToString(), pattern.Impact, pattern.Occurrences);
+                    snapshot = new PatternSnapshotResponse(pattern.TaxonomyCode.ToString(), pattern.Trend.ToString(), pattern.Impact, pattern.Confidence, pattern.Occurrences);
                 }
             }
         }

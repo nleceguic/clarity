@@ -38,7 +38,8 @@ export interface PatternResponse {
   gamesAffected: number;
   gamesSampled: number;
   trend: PatternTrend;
-  impact: number;
+  impact: number; // average severity weight, 0-1
+  confidence: number | null; // average confidence of the occurrences; null until the pattern is recomputed
   rootCause: RootCauseResponse | null;
   preventionRule: PreventionRuleResponse | null;
 }
@@ -59,6 +60,7 @@ export interface StrengthPatternResponse {
   gamesSampled: number;
   trend: PatternTrend;
   impact: number;
+  confidence: number;
 }
 
 export interface StrengthsResponse {
@@ -74,6 +76,7 @@ export interface PatternSnapshotResponse {
   taxonomyCode: string;
   trend: PatternTrend;
   impact: number;
+  confidence: number | null;
   occurrences: number;
 }
 
@@ -185,7 +188,8 @@ export interface DecisionStrengthResponse {
 // Clarity.Contracts/Matches/KnowledgeSnapshotResponse.cs — what the player could know at the decision's timestamp.
 export type KnowledgeState = "Observed" | "LastKnown" | "Inferred" | "Unknown";
 export type InformationSource = "Vision" | "Event" | "Teammate" | "Self" | "Inference";
-export type MapRegion = "TOP_LANE" | "RIVER" | "BOTTOM_LANE";
+// RIVER only in rows from knowledge engine 1.0.0, where it meant the mid diagonal.
+export type MapRegion = "BASE" | "MID_LANE" | "TOP_LANE" | "BOTTOM_LANE" | "RIVER";
 
 export interface EnemyJunglerKnowledgeResponse {
   observationId: string | null; // null only when no enemy jungler was identified (state is then "Unknown")

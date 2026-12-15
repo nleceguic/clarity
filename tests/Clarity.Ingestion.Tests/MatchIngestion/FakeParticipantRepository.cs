@@ -18,4 +18,7 @@ internal sealed class FakeParticipantRepository : IParticipantRepository
         AddedParticipants.Add(participant);
         return Task.CompletedTask;
     }
+
+    public Task MarkAnalyzedAsync(Guid participantId, AnalysisEngineVersions versions, DateTimeOffset nowUtc, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException();
 }

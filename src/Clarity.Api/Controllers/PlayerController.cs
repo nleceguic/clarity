@@ -83,6 +83,7 @@ public sealed class PlayerController(
                 pattern.GamesSampled,
                 pattern.Trend.ToString(),
                 pattern.Impact,
+                pattern.Confidence,
                 rootCause is null ? null : new RootCauseResponse(rootCause.CauseDescription, rootCause.Classification.ToString(), rootCause.Confidence.Value),
                 preventionRule is null ? null : new PreventionRuleResponse(preventionRule.Id, preventionRule.Description, preventionRule.IsActive, preventionRule.CreatedAtUtc)));
         }
@@ -126,7 +127,7 @@ public sealed class PlayerController(
 
         var patternList = (PatternListResult)result;
         var response = patternList.Patterns
-            .Select(p => new StrengthPatternResponse(p.Code, p.Occurrences, p.GamesAffected, p.GamesSampled, p.Trend.ToString(), p.Impact))
+            .Select(p => new StrengthPatternResponse(p.Code, p.Occurrences, p.GamesAffected, p.GamesSampled, p.Trend.ToString(), p.Impact, p.Confidence))
             .ToList();
 
         return Ok(new StrengthsResponse(true, null, null, null, response));

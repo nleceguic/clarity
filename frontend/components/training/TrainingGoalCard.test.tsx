@@ -11,7 +11,7 @@ const goal: TrainingGoalResponse = {
   isAchieved: false,
   createdAtUtc: "2026-08-01T00:00:00Z",
   achievedAtUtc: null,
-  currentPatternSnapshot: { taxonomyCode: "GankError", trend: "Decreasing", impact: 0.4, occurrences: 6 },
+  currentPatternSnapshot: { taxonomyCode: "GankError", trend: "Decreasing", impact: 0.4, confidence: 0.7, occurrences: 6 },
 };
 
 describe("TrainingGoalCard", () => {
