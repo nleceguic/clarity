@@ -139,6 +139,14 @@ public sealed class AnalysisPipelineOrchestrator(
                 continue;
             }
 
+            // Analysis rows are immutable (Spec §11) and nothing deletes them: a participant that already
+            // has knowledge keeps it, so running this stage again for the same match appends nothing.
+            if (await knowledgeStateRepository.AnyForParticipantAsync(participant.Id, cancellationToken))
+            {
+                logger.LogInformation("Participant {ParticipantId} already has knowledge states — not re-deriving them.", participant.Id);
+                continue;
+            }
+
             // Decision timestamps are persisted alongside frame boundaries so each decision point's
             // knowledge snapshot is read back exactly as computed. The detector is pure, so running it
             // here yields the same timestamps the decisions stage below persists.
@@ -180,6 +188,13 @@ public sealed class AnalysisPipelineOrchestrator(
             var participant = participants.SingleOrDefault(p => p.Puuid == series.Puuid);
             if (participant is null)
             {
+                continue;
+            }
+
+            // Same rule as the knowledge stage: never append a second set of decision points.
+            if (await decisionPointRepository.AnyForParticipantAsync(participant.Id, cancellationToken))
+            {
+                logger.LogInformation("Participant {ParticipantId} already has decision points — not re-detecting them.", participant.Id);
                 continue;
             }
 
