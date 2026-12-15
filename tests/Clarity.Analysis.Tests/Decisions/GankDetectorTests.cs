@@ -36,6 +36,22 @@ public sealed class GankDetectorTests
     }
 
     [Fact]
+    public void Detect_AllyCount_CountsTeammatesNearTheTargetAtTheAnchorFrame_NotKillCredit()
+    {
+        var jungler = Series(1, 100, "JUNGLE", "Viego", Frame(600_000, 5000, 5000));
+        var supportWithoutAssist = Series(2, 100, "UTILITY", "Thresh", Frame(600_000, 5200, 5200));
+        var adcFarAwayButCredited = Series(3, 100, "BOTTOM", "Jinx", Frame(600_000, 12000, 1000));
+        var enemyMid = Series(6, 200, "MIDDLE", "Ahri", Frame(600_000, 5100, 5100));
+        var timeline = Timeline(
+            [jungler, supportWithoutAssist, adcFarAwayButCredited, enemyMid],
+            [Kill(650_000, killerId: 1, victimId: 6, assists: [3])]);
+
+        var candidate = Assert.Single(GankDetector.Detect(timeline, participantId: 1));
+
+        Assert.Equal(2, candidate.Details!["allyCount"]);
+    }
+
+    [Fact]
     public void Detect_JunglerFarFromKillPosition_DoesNotReportGank()
     {
         var jungler = Series(1, 100, "JUNGLE", "Viego", Frame(600_000, 0, 0));

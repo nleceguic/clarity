@@ -83,8 +83,7 @@ public static class GankDetector
                 continue;
             }
 
-            var allyCount = new HashSet<int>(kill.AssistingParticipantIds) { kill.KillerId }
-                .Count(id => seriesById.TryGetValue(id, out var s) && s.TeamId == observer.TeamId);
+            var allyCount = AlliesNear(timeline, observer, observerFrame.Timestamp, victimFrame.Position);
 
             results.Add(new DetectedDecisionPoint
             {
@@ -102,5 +101,26 @@ public static class GankDetector
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// The observer plus every teammate whose frame at <paramref name="anchorTimestamp"/> is within
+    /// <see cref="ProximityRadiusUnits"/> of the target. Read from positions at the moment of commitment,
+    /// not from the kill's killer/assist list: who got credit for a kill is part of the outcome, and a
+    /// gank without a kill has no such list at all. A teammate with no position in that frame is not counted.
+    /// </summary>
+    internal static int AlliesNear(ReconstructedTimeline timeline, ParticipantFrameSeries observer, long anchorTimestamp, Position target)
+    {
+        var count = 1;
+        foreach (var teammate in timeline.ParticipantFrameSeries.Where(s => s.TeamId == observer.TeamId && s.ParticipantId != observer.ParticipantId))
+        {
+            var frame = teammate.Frames.FirstOrDefault(f => f.Timestamp == anchorTimestamp && f.Position is not null);
+            if (frame?.Position is not null && Geometry.Distance(frame.Position, target) <= ProximityRadiusUnits)
+            {
+                count++;
+            }
+        }
+
+        return count;
     }
 }
