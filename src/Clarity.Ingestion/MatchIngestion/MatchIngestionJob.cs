@@ -163,9 +163,12 @@ public sealed class MatchIngestionJob(
         }
     }
 
-    /// <summary>An HttpClient timeout surfaces as a TaskCanceledException without the caller's token being cancelled.</summary>
+    /// <summary>
+    /// An HttpClient timeout surfaces as a TaskCanceledException without the caller's token being cancelled.
+    /// A rejected API key is not a single-match failure: every later call would fail the same way.
+    /// </summary>
     private static bool IsSingleMatchRiotFailure(Exception ex, CancellationToken cancellationToken) =>
-        ex is RiotApiUnexpectedStatusException or HttpRequestException ||
+        ex is RiotApiUnexpectedStatusException { IsApiKeyRejected: false } or HttpRequestException ||
         (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 
     private async Task<Guid> StoreMatchAsync(

@@ -7,6 +7,7 @@ using Clarity.Analysis.Prevention;
 using Clarity.Api.IntegrationTests;
 using Clarity.Domain.Entities;
 using Clarity.Persistence;
+using Clarity.Persistence.Locking;
 using Clarity.Persistence.Repositories;
 using Clarity.Worker.Analysis;
 using Microsoft.EntityFrameworkCore;
@@ -36,6 +37,7 @@ public sealed class AnalysisPipelineOrchestratorTests(PostgresFixture fixture)
         new RootCauseRepository(dbContext),
         new PreventionRuleRepository(dbContext),
         new PlayerRepository(dbContext),
+        new PostgresAdvisoryLock(dbContext),
         NullLogger<AnalysisPipelineOrchestrator>.Instance);
 
     private async Task<bool> RunAsync(Guid matchId)
@@ -70,5 +72,18 @@ public sealed class AnalysisPipelineOrchestratorTests(PostgresFixture fixture)
         Assert.Equal(5, afterFirst.DecisionPoints);
         Assert.True(afterFirst.KnowledgeStates > 0);
         Assert.Equal(afterFirst, afterSecond);
+    }
+
+    [Fact]
+    public async Task ReconstructAndPersistAsync_SameMatchConcurrently_DoesNotDuplicateAnalysisRows()
+    {
+        var (_, match, participant) = await FixtureMatchSeeder.SeedAsync(fixture);
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => RunAsync(match.Id))));
+
+        Assert.All(results, Assert.True);
+        var counts = await CountAsync(participant.Id);
+        Assert.Equal(5, counts.DecisionPoints);
+        Assert.Equal(5, counts.Decisions);
     }
 }

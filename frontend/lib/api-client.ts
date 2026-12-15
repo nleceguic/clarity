@@ -311,6 +311,7 @@ export type AnalysisRunStep =
 export type AnalysisRunFailureStage = "FetchMatch" | "AnalyzeMatch" | "Profile" | "Patterns" | "ChampionRecommendations";
 export type AnalysisRunErrorCode =
   | "RiotApiUnavailable"
+  | "RiotApiKeyRejected"
   | "RiotDataUnreadable"
   | "AccountNotFound"
   | "AllMatchesFailed"

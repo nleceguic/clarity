@@ -5,6 +5,7 @@ using Clarity.Analysis.Knowledge;
 using Clarity.Analysis.Patterns;
 using Clarity.Analysis.Prevention;
 using Clarity.Persistence;
+using Clarity.Persistence.Locking;
 using Clarity.Persistence.Repositories;
 using Clarity.Worker.Analysis;
 using Clarity.Worker.Profile;
@@ -34,6 +35,7 @@ public static class WorkerTestServices
         new RootCauseRepository(dbContext),
         new PreventionRuleRepository(dbContext),
         new PlayerRepository(dbContext),
+        new PostgresAdvisoryLock(dbContext),
         NullLogger<AnalysisPipelineOrchestrator>.Instance);
 
     public static PlayerProfileCalculator ProfileCalculator(ClarityDbContext dbContext) => new(

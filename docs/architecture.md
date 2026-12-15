@@ -206,7 +206,8 @@ new skips the three player-level steps.
   `failures` (`stage` + `riotMatchId`) and the run moves on. A failed fetch stores nothing, so the
   next sync fetches it again; a failed analysis leaves the match pending for the next run.
 - `Failed`, with `error_code`: `AccountNotFound`, `RiotApiUnavailable` / `RiotDataUnreadable` (the match
-  id list itself could not be fetched), `AllMatchesFailed` (every match the run touched failed),
+  id list itself could not be fetched), `RiotApiKeyRejected` (Riot answered 401/403 to any call; the
+  batch stops instead of failing every match), `AllMatchesFailed` (every match the run touched failed),
   `Interrupted`, `EnqueueFailed`, `Internal`.
 - Worker shutdown: the job rethrows the cancellation, the run stays active and Hangfire runs the job
   again on the next start. Re-execution resets the counters and starts from the first step. That is
@@ -266,11 +267,22 @@ fixture fakes (no network latency, real limiter, real pipeline, Postgres in a co
 ### Known limitations
 
 - The hourly `RecurringIngestionScheduler` still ingests and analyzes outside this mechanism, with no
-  run record. It can analyze the same match at the same time as a run. The pipeline's "skip analyzed
-  participants" check is not atomic, so a race could duplicate rows. This was already possible
-  between the old on-demand endpoint and the hourly job.
-- Two `Sync` runs for two accounts of the same player can recompute that player's profile and
-  patterns concurrently. A conflicting write fails its step, and the run ends `PartiallyCompleted`.
+  run record.
+
+### Concurrency
+
+Two Postgres session-level advisory locks (`Clarity.Persistence.Locking`) serialize the work that the
+hourly job and analysis runs can start on the same rows:
+
+- `analysis:match:{matchId}`, held by `ReconstructAndPersistAsync` for the whole match. The "skip
+  participants that already have analysis rows" check is not atomic, so without it two writers could
+  both see no rows and insert both sets.
+- `analysis:player:{playerId}`, held by a run around its profile, patterns and champion recommendation
+  steps, and by the hourly job around each player's pattern recomputation. Two syncs for two accounts
+  of the same player wait for each other instead of colliding on the same upserts.
+
+A second writer waits instead of failing. The lock lives on the DbContext's connection, so it is
+released if the worker dies.
 
 ## Ownership & auth model
 

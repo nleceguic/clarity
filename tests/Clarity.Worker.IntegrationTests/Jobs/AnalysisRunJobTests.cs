@@ -21,6 +21,7 @@ public sealed class AnalysisRunJobTests
     private readonly FakeAccountRepository accounts = new();
     private readonly FakeProfileCalculator profile = new();
     private readonly FakeChampionRecommendationCalculator champions = new();
+    private readonly NoOpAdvisoryLock advisoryLock = new();
 
     public AnalysisRunJobTests()
     {
@@ -64,6 +65,7 @@ public sealed class AnalysisRunJobTests
         champions,
         new FakePlayerRepository("es"),
         new ClarityDbContext(new DbContextOptionsBuilder<ClarityDbContext>().UseNpgsql("Host=unused").Options),
+        advisoryLock,
         TimeProvider.System,
         NullLogger<AnalysisRunJob>.Instance);
 
@@ -200,6 +202,33 @@ public sealed class AnalysisRunJobTests
         var stored = runs.Stored(run.Id);
         Assert.Equal((AnalysisRunStatus.Failed, expected), (stored.Status, stored.ErrorCode));
         Assert.NotNull(stored.CompletedAtUtc);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task Sync_RiotRejectsTheApiKey_EndsFailedWithRiotApiKeyRejected(HttpStatusCode riotStatus)
+    {
+        var run = SeedRun();
+        var ingestion = new ScriptedMatchIngestionJob
+        {
+            ThrowBeforeList = new RiotApiUnexpectedStatusException(riotStatus, new Uri("https://europe.api.riotgames.com/ids")),
+        };
+
+        await BuildJob(ingestion, new FakePendingMatchRepository(), new FakeOrchestrator()).ExecuteAsync(run.Id, CancellationToken.None);
+
+        var stored = runs.Stored(run.Id);
+        Assert.Equal((AnalysisRunStatus.Failed, AnalysisRunErrorCode.RiotApiKeyRejected), (stored.Status, stored.ErrorCode));
+    }
+
+    [Fact]
+    public async Task Recompute_HoldsThePlayersAggregatesLock_ForThePlayerSteps()
+    {
+        var run = SeedRun(AnalysisRunKind.Recompute);
+
+        await BuildJob(new ScriptedMatchIngestionJob(), new FakePendingMatchRepository(), new FakeOrchestrator()).ExecuteAsync(run.Id, CancellationToken.None);
+
+        Assert.Equal([Clarity.Persistence.Locking.AdvisoryLockKeys.PlayerAggregates(PlayerId)], advisoryLock.Acquired);
     }
 
     [Fact]

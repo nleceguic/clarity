@@ -6,24 +6,27 @@ import { useLocale } from "@/lib/i18n/LocaleContext";
 
 interface LinkedAccountBarProps {
   account: AccountSummaryResponse;
-  onSynced: () => void;
+  /** A sync for this account is still running: the button stays disabled until it ends. */
+  syncInProgress: boolean;
+  onSyncStarted: (analysisRunId: string) => void;
 }
 
-export function LinkedAccountBar({ account, onSynced }: LinkedAccountBarProps) {
+export function LinkedAccountBar({ account, syncInProgress, onSyncStarted }: LinkedAccountBarProps) {
   const { t } = useLocale();
-  const [syncing, setSyncing] = useState(false);
+  const [requesting, setRequesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const syncing = requesting || syncInProgress;
 
   async function handleSync() {
     setError(null);
-    setSyncing(true);
+    setRequesting(true);
     try {
-      await api.ingestAccount(account.accountId);
-      onSynced();
+      const run = await api.ingestAccount(account.accountId);
+      onSyncStarted(run.runId);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("account.syncError"));
     } finally {
-      setSyncing(false);
+      setRequesting(false);
     }
   }
 

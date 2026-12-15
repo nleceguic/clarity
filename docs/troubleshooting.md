@@ -67,7 +67,9 @@ docker compose -f infrastructure/docker-compose.yml -f infrastructure/docker-com
   after the last progress write, the next sync request for that account marks the run
   `Failed`/`Interrupted` and starts a new one.
 - **`Failed`:** `error_code` says why. `RiotApiUnavailable` / `RiotDataUnreadable`: the match id list
-  could not be fetched (Riot outage, invalid or expired `RIOT_API_KEY`). `AllMatchesFailed`: every
+  could not be fetched (Riot outage, unreadable payload). `RiotApiKeyRejected`: Riot answered 401/403,
+  so `RIOT_API_KEY` is missing, expired or revoked (development keys expire every 24 h); replace it and
+  restart the api and the worker. Account linking returns `503` with the same cause. `AllMatchesFailed`: every
   match failed, look at the worker log lines for each `riotMatchId` in `failures`. `AccountNotFound`:
   the account was unlinked while the run was queued. `EnqueueFailed`: the API could not write to
   Hangfire's storage (check the API logs). `Internal`: unexpected exception, logged by the worker as

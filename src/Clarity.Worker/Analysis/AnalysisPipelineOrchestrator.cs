@@ -13,6 +13,7 @@ using Clarity.Analysis.Prevention.Models;
 using Clarity.Domain.Entities;
 using Clarity.Persistence;
 using Clarity.Persistence.Entities;
+using Clarity.Persistence.Locking;
 using Clarity.Persistence.Repositories;
 using Clarity.Worker.Analysis.Observability;
 using Microsoft.EntityFrameworkCore;
@@ -60,6 +61,7 @@ public sealed class AnalysisPipelineOrchestrator(
     IRootCauseRepository rootCauseRepository,
     IPreventionRuleRepository preventionRuleRepository,
     IPlayerRepository playerRepository,
+    IAdvisoryLock advisoryLock,
     ILogger<AnalysisPipelineOrchestrator> logger) : IAnalysisPipelineOrchestrator
 {
     public async Task<bool> ReconstructAndPersistAsync(Guid matchId, CancellationToken cancellationToken = default)
@@ -83,6 +85,10 @@ public sealed class AnalysisPipelineOrchestrator(
             logger.LogWarning("Match {MatchId} has no raw match/timeline JSON to reconstruct from yet.", matchId);
             return false;
         }
+
+        // The hourly job and an analysis run can pick the same pending match at once. The "participant
+        // already analyzed" checks below are only safe while no one else is writing this match's rows.
+        await using var matchLock = await advisoryLock.AcquireAsync(AdvisoryLockKeys.MatchAnalysis(matchId), cancellationToken);
 
         var reconstructStopwatch = Stopwatch.StartNew();
         var reconstructed = reconstructor.Reconstruct(raw.RawTimelineJson, raw.RawMatchJson);
@@ -319,6 +325,7 @@ public sealed class AnalysisPipelineOrchestrator(
 
             foreach (var playerId in playerIds)
             {
+                await using var playerLock = await advisoryLock.AcquireAsync(AdvisoryLockKeys.PlayerAggregates(playerId), cancellationToken);
                 await RecomputePatternsForPlayerAsync(playerId, cancellationToken);
             }
         }

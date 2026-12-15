@@ -74,6 +74,8 @@ public static class Messages
     {
         (AnalysisRunErrorCode.RiotApiUnavailable, true) => "No pudimos obtener tus partidas de Riot. Inténtalo de nuevo en unos minutos.",
         (AnalysisRunErrorCode.RiotApiUnavailable, false) => "We couldn't get your matches from Riot. Please try again in a few minutes.",
+        (AnalysisRunErrorCode.RiotApiKeyRejected, true) => "Riot rechazó la clave de API de Clarity. Es un problema de configuración del servidor, no de tu cuenta: avisa al administrador.",
+        (AnalysisRunErrorCode.RiotApiKeyRejected, false) => "Riot rejected Clarity's API key. This is a server configuration problem, not an issue with your account: let the administrator know.",
         (AnalysisRunErrorCode.RiotDataUnreadable, true) => "Riot devolvió datos que no pudimos leer. Inténtalo de nuevo más tarde.",
         (AnalysisRunErrorCode.RiotDataUnreadable, false) => "Riot returned data we couldn't read. Please try again later.",
         (AnalysisRunErrorCode.AccountNotFound, true) => "La cuenta ya no está vinculada.",

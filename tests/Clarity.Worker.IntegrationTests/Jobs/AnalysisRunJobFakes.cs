@@ -1,6 +1,7 @@
 ﻿using Clarity.Domain.Entities;
 using Clarity.Domain.Enums;
 using Clarity.Ingestion.MatchIngestion;
+using Clarity.Persistence.Locking;
 using Clarity.Persistence.Repositories;
 using Clarity.Worker.Analysis;
 using Clarity.Worker.Profile;
@@ -232,4 +233,20 @@ public sealed class FakePlayerRepository(string preferredLocale) : IPlayerReposi
     public Task<Player?> GetByEmailAsync(string email, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task AddAsync(Player player, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task SetPreferredLocaleAsync(Guid playerId, string locale, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+}
+
+public sealed class NoOpAdvisoryLock : IAdvisoryLock
+{
+    public List<string> Acquired { get; } = [];
+
+    public Task<IAsyncDisposable> AcquireAsync(string key, CancellationToken cancellationToken = default)
+    {
+        Acquired.Add(key);
+        return Task.FromResult<IAsyncDisposable>(new Released());
+    }
+
+    private sealed class Released : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 }

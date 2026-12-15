@@ -75,6 +75,26 @@ public sealed class ExceptionHandlingMiddlewareTests
         Assert.Equal(StatusCodes.Status502BadGateway, statusCode);
     }
 
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.Unauthorized)]
+    [InlineData(System.Net.HttpStatusCode.Forbidden)]
+    public async Task RiotApiUnexpectedStatusException_KeyRejected_MapsTo503AsAConfigurationProblem(System.Net.HttpStatusCode riotStatus)
+    {
+        var (statusCode, body, _) = await InvokeAsync(new RiotApiUnexpectedStatusException(riotStatus, new Uri("https://europe.api.riotgames.com/x")));
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, statusCode);
+        Assert.Equal("The server's Riot API key was rejected", body!.Title);
+    }
+
+    [Fact]
+    public async Task RiotApiUnexpectedStatusException_OtherStatus_MapsTo502()
+    {
+        var (statusCode, _, _) = await InvokeAsync(
+            new RiotApiUnexpectedStatusException(System.Net.HttpStatusCode.InternalServerError, new Uri("https://europe.api.riotgames.com/x")));
+
+        Assert.Equal(StatusCodes.Status502BadGateway, statusCode);
+    }
+
     [Fact]
     public async Task MatchIngestionException_MapsTo502()
     {

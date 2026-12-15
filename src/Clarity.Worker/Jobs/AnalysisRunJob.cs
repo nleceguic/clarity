@@ -5,6 +5,7 @@ using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
 using Clarity.Ingestion.Runs;
 using Clarity.Persistence;
+using Clarity.Persistence.Locking;
 using Clarity.Persistence.Repositories;
 using Clarity.Worker.Analysis;
 using Clarity.Worker.Profile;
@@ -35,6 +36,7 @@ public sealed class AnalysisRunJob(
     IChampionRecommendationCalculator championRecommendationCalculator,
     IPlayerRepository playerRepository,
     ClarityDbContext dbContext,
+    IAdvisoryLock advisoryLock,
     TimeProvider timeProvider,
     ILogger<AnalysisRunJob> logger) : IAnalysisRunJob
 {
@@ -114,6 +116,9 @@ public sealed class AnalysisRunJob(
         // A Sync that analyzed nothing new leaves the player's aggregates as they were, as before.
         if (run.MatchesAnalyzed > 0 || run.Kind == AnalysisRunKind.Recompute)
         {
+            // Two syncs for two accounts of the same player, or a sync and the hourly job, would otherwise
+            // recompute (and upsert) the same player's aggregates at once.
+            await using var playerLock = await advisoryLock.AcquireAsync(AdvisoryLockKeys.PlayerAggregates(run.PlayerId), cancellationToken);
             await RunPlayerStepAsync(progress, AnalysisRunStep.ComputingProfile, AnalysisRunFailureStage.Profile,
                 () => playerProfileCalculator.RecomputeAsync(run.PlayerId, cancellationToken), cancellationToken);
             await RunPlayerStepAsync(progress, AnalysisRunStep.ComputingPatterns, AnalysisRunFailureStage.Patterns,
@@ -151,6 +156,7 @@ public sealed class AnalysisRunJob(
     private static AnalysisRunErrorCode Classify(Exception ex) => ex switch
     {
         MatchIngestionException => AnalysisRunErrorCode.RiotDataUnreadable,
+        RiotApiUnexpectedStatusException { IsApiKeyRejected: true } => AnalysisRunErrorCode.RiotApiKeyRejected,
         RiotApiUnexpectedStatusException or HttpRequestException or RateLimiterQueueFullException => AnalysisRunErrorCode.RiotApiUnavailable,
         OperationCanceledException => AnalysisRunErrorCode.RiotApiUnavailable, // an HTTP timeout, not a shutdown
         _ => AnalysisRunErrorCode.Internal,

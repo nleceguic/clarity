@@ -57,6 +57,7 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         UnsupportedRegionException => (StatusCodes.Status400BadRequest, "Unsupported region", null, exception.Message),
         RiotApiRateLimitedException riotRateLimited => (StatusCodes.Status503ServiceUnavailable, "The Riot API is rate-limited", riotRateLimited.RetryAfter, exception.Message),
         RiotApiUnexpectedResponseException => (StatusCodes.Status502BadGateway, "The Riot API returned an unexpected response", null, exception.Message),
+        RiotApiUnexpectedStatusException { IsApiKeyRejected: true } => (StatusCodes.Status503ServiceUnavailable, "The server's Riot API key was rejected", null, "Riot rejected the server's API key. This is a server configuration problem."),
         RiotApiUnexpectedStatusException => (StatusCodes.Status502BadGateway, "The Riot API returned an unexpected response", null, exception.Message),
         MatchIngestionException => (StatusCodes.Status502BadGateway, "Match ingestion failed", null, exception.Message),
         RateLimiterQueueFullException => (StatusCodes.Status503ServiceUnavailable, "Too many requests are already queued for the upstream rate limiter", null, exception.Message),

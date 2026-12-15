@@ -7,7 +7,13 @@ internal sealed class NoOpTokenBucketLimiter : ITokenBucketLimiter
 {
     public int ReportRateLimitedCallCount { get; private set; }
 
-    public Task WaitForSlotAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public int WaitForSlotCallCount { get; private set; }
+
+    public Task WaitForSlotAsync(CancellationToken cancellationToken = default)
+    {
+        WaitForSlotCallCount++;
+        return Task.CompletedTask;
+    }
 
     public void ReportRateLimited(TimeSpan? retryAfter) => ReportRateLimitedCallCount++;
 }

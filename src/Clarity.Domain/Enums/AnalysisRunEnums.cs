@@ -50,6 +50,9 @@ public enum AnalysisRunFailureStage
 public enum AnalysisRunErrorCode
 {
     RiotApiUnavailable,
+
+    /// <summary>Riot answered 401/403: the server's API key is missing, expired or revoked.</summary>
+    RiotApiKeyRejected,
     RiotDataUnreadable,
     AccountNotFound,
     AllMatchesFailed,

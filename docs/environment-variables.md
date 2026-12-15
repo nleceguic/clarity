@@ -61,9 +61,10 @@ double-underscore environment-variable syntax if you genuinely need to change on
 | `JwtSettings:AccessTokenExpirationMinutes` | `15` | Access token lifetime |
 | `JwtSettings:RefreshTokenExpirationDays` | `7` | Refresh token lifetime |
 | `RateLimiting:PermitLimit` / `:WindowSeconds` | `100` / `60` | Clarity's own per-player API rate limit (Phase 18 — distinct from the Riot-facing limiter below) |
-| `RateLimiter:AppShortWindowCapacity`, `AppLongWindowCapacity`, `MatchBucketCapacity`, etc. | see `Clarity.Ingestion.RateLimiting` | Outbound Riot API token-bucket limiter tuning (Phase 6). Read by the worker only: the API no longer calls Riot's match endpoints |
+| `RateLimiter:AppShortWindowCapacity`, `AppLongWindowCapacity`, `MatchBucketCapacity`, etc. | `RateLimiterOptions.WorkerShare()` / `AccountLinkingShare()` | Outbound Riot API token-bucket limiter tuning. The Worker (match ingestion) and the API (account linking) each read these keys for their own in-process limiter, and the defaults split the development key's budget between them: Worker 16/1 s and 90/120 s, API 4/1 s and 10/120 s. With a production key, raise both and keep their sum within the key's limits |
 | `Anthropic:Model`, `Anthropic:MaxTokens`, `Anthropic:TimeoutSeconds` | see `Clarity.AiCoach.Anthropic` client defaults | LLM call tuning |
 | `Ingestion:CronExpression` | Hourly (`Cron.Hourly()`) | Worker's recurring match-ingestion schedule |
+| `Hangfire:QueuePollIntervalSeconds` | `2` | How often the Worker polls Hangfire's queue: the longest a requested sync stays `Queued` while the Worker is idle |
 | `KnowledgeBackfill:RunOnStartup` (env `KnowledgeBackfill__RunOnStartup`) | `false` | When `true`, the worker enqueues one knowledge backfill at startup: knowledge rows for decision points that have none at their timestamp (matches analyzed before B1). Inserts knowledge rows only, never decision points; idempotent. Matches without raw JSON are skipped |
 
 ## Local tooling only — not read by the running application

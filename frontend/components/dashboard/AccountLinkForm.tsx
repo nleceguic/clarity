@@ -9,7 +9,8 @@ import { useLocale } from "@/lib/i18n/LocaleContext";
 const SUPPORTED_REGION = "euw1";
 
 interface AccountLinkFormProps {
-  onLinked: () => void;
+  /** Called with the sync run linking started, or null if none could be started. */
+  onLinked: (analysisRunId: string | null) => void;
 }
 
 export function AccountLinkForm({ onLinked }: AccountLinkFormProps) {
@@ -25,8 +26,15 @@ export function AccountLinkForm({ onLinked }: AccountLinkFormProps) {
     setSubmitting(true);
     try {
       const linked = await api.linkAccount({ gameName, tagLine, region: SUPPORTED_REGION });
-      await api.ingestAccount(linked.accountId);
-      onLinked();
+      // Linking already queued a sync; only start one if it could not.
+      let runId = linked.analysisRunId;
+      if (runId === null) {
+        runId = await api.ingestAccount(linked.accountId).then(
+          (run) => run.runId,
+          () => null, // the account is linked either way; "Sync now" can retry
+        );
+      }
+      onLinked(runId);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("account.linkGenericError"));
     } finally {
