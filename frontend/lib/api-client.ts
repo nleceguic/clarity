@@ -185,7 +185,8 @@ export interface DecisionStrengthResponse {
 // Clarity.Contracts/Matches/KnowledgeSnapshotResponse.cs — what the player could know at the decision's timestamp.
 export type KnowledgeState = "Observed" | "LastKnown" | "Inferred" | "Unknown";
 export type InformationSource = "Vision" | "Event" | "Teammate" | "Self" | "Inference";
-export type MapRegion = "TOP_LANE" | "RIVER" | "BOTTOM_LANE";
+// RIVER only in rows from knowledge engine 1.0.0, where it meant the mid diagonal.
+export type MapRegion = "BASE" | "MID_LANE" | "TOP_LANE" | "BOTTOM_LANE" | "RIVER";
 
 export interface EnemyJunglerKnowledgeResponse {
   observationId: string | null; // null only when no enemy jungler was identified (state is then "Unknown")

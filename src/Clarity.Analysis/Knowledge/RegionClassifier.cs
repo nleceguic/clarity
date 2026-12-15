@@ -3,23 +3,42 @@
 namespace Clarity.Analysis.Knowledge;
 
 /// <summary>
-/// Approximate Summoner's Rift zone classifier. Riot's API exposes no named-zone data — this is a
-/// documented simplification (a diagonal-band heuristic across the map's bottom-left-to-top-right
-/// river line), tunable like <see cref="VisionModel.WardRadiusUnits"/>. Sufficient for MVP's
-/// "which general area" framing (e.g. Spec §13.3's worked example: "last seen top lane").
+/// Approximate Summoner's Rift area classifier for "which general area" framing (e.g. Spec §13.3's
+/// worked example: "last seen top lane"). Riot's API exposes no named-zone data, so the areas are
+/// approximated on the map's ~14800-unit coordinate space:
+/// - BASE: either base corner (both coordinates below <see cref="BlueBaseMaxCoordinate"/>, or both
+///   above <see cref="RedBaseMinCoordinate"/>).
+/// - MID_LANE: the bottom-left to top-right diagonal between the bases
+///   (<c>|y - x| ≤ MidBandHalfWidthUnits</c>). Same corridor as
+///   <see cref="Decisions.LaneRegionClassifier"/>'s MID.
+/// - TOP_LANE / BOTTOM_LANE: the rest of the map's top-left and bottom-right halves, jungle and
+///   river included. These are map sides, not lane corridors.
 /// </summary>
 public static class RegionClassifier
 {
-    public const int DiagonalBandHalfWidth = 2500;
+    public const string Base = "BASE";
+    public const string MidLane = "MID_LANE";
+    public const string TopLane = "TOP_LANE";
+    public const string BottomLane = "BOTTOM_LANE";
+
+    public const int MidBandHalfWidthUnits = 1500;
+    public const int BlueBaseMaxCoordinate = 3500;
+    public const int RedBaseMinCoordinate = 11500;
 
     public static string Classify(Position position)
     {
-        var diff = position.Y - position.X;
-        if (Math.Abs(diff) <= DiagonalBandHalfWidth)
+        var (x, y) = (position.X, position.Y);
+        if ((x < BlueBaseMaxCoordinate && y < BlueBaseMaxCoordinate) || (x > RedBaseMinCoordinate && y > RedBaseMinCoordinate))
         {
-            return "RIVER";
+            return Base;
         }
 
-        return diff > DiagonalBandHalfWidth ? "TOP_LANE" : "BOTTOM_LANE";
+        var diff = y - x;
+        if (Math.Abs(diff) <= MidBandHalfWidthUnits)
+        {
+            return MidLane;
+        }
+
+        return diff > 0 ? TopLane : BottomLane;
     }
 }

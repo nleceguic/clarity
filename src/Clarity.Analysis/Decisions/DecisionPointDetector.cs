@@ -38,7 +38,7 @@ namespace Clarity.Analysis.Decisions;
 /// </summary>
 public sealed class DecisionPointDetector : IDecisionPointDetector
 {
-    public static readonly EngineVersion CurrentEngineVersion = new(1, 1, 0);
+    public static readonly EngineVersion CurrentEngineVersion = new(1, 2, 0);
 
     public IReadOnlyList<DetectedDecisionPoint> DetectDecisionPoints(
         ReconstructedTimeline timeline, int participantId, IReadOnlyList<KnowledgeObservation> knowledgeObservations)
