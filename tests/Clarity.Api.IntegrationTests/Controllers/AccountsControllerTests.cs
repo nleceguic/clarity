@@ -23,7 +23,8 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         Func<HttpRequestMessage, HttpResponseMessage> riotResponder,
         Persistence.ClarityDbContext dbContext,
         Guid callerPlayerId,
-        IMatchIngestionJob? matchIngestionJob = null)
+        IMatchIngestionJob? matchIngestionJob = null,
+        Fakes.StubMatchAnalysisRunner? matchAnalysisRunner = null)
     {
         var httpClient = new HttpClient(new FixtureHttpMessageHandler(riotResponder));
         var riotClient = new RiotApiClient(
@@ -34,8 +35,8 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         var service = new AccountLinkingService(riotClient, accountRepository);
         var controller = new AccountsController(
             service, accountRepository,
-            matchIngestionJob ?? new Fakes.StubMatchIngestionJob(new MatchIngestionResult(0, 0, 0, 0, 0, [])),
-            new Fakes.StubMatchAnalysisRunner(),
+            matchIngestionJob ?? new Fakes.StubMatchIngestionJob(new MatchIngestionResult(0, 0, 0, 0, 0, [], [])),
+            matchAnalysisRunner ?? new Fakes.StubMatchAnalysisRunner(),
             new Fakes.StubPlayerProfileCalculator(),
             new Fakes.StubPlayerAnalysisRunner(new AnalysisRunResponse(Guid.Empty, "Completed", true, null, 0, 0, 0, DateTimeOffset.UtcNow)),
             new Fakes.StubChampionRecommendationCalculator(),
@@ -181,7 +182,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         var service = new AccountLinkingService(riotClient, accountRepository);
         var controller = new AccountsController(
             service, accountRepository,
-            new Fakes.StubMatchIngestionJob(new MatchIngestionResult(0, 0, 0, 0, 0, [])),
+            new Fakes.StubMatchIngestionJob(new MatchIngestionResult(0, 0, 0, 0, 0, [], [])),
             new Fakes.StubMatchAnalysisRunner(),
             new Fakes.StubPlayerProfileCalculator(),
             new Fakes.StubPlayerAnalysisRunner(new AnalysisRunResponse(Guid.Empty, "Completed", true, null, 0, 0, 0, DateTimeOffset.UtcNow)),
@@ -215,7 +216,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     {
         var playerId = await CreatePlayerAsync();
         await using var dbContext = fixture.CreateDbContext();
-        var stubJob = new Fakes.StubMatchIngestionJob(new MatchIngestionResult(10, 3, 7, 2, 1, []));
+        var stubJob = new Fakes.StubMatchIngestionJob(new MatchIngestionResult(10, 3, 7, 2, 1, [], []));
         var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, stubJob);
 
         var linkResult = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
@@ -228,6 +229,25 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         Assert.Equal(3, response.NewMatchesIngested);
         Assert.Equal(15, stubJob.LastCount);
         Assert.Equal(accountId, stubJob.LastAccountId);
+    }
+
+    [Fact]
+    public async Task Ingest_AnalyzesNewlyIngestedAndNewlyLinkedExistingMatches()
+    {
+        var playerId = await CreatePlayerAsync();
+        await using var dbContext = fixture.CreateDbContext();
+        var newMatchId = Guid.CreateVersion7();
+        var linkedMatchId = Guid.CreateVersion7();
+        var stubJob = new Fakes.StubMatchIngestionJob(new MatchIngestionResult(2, 1, 1, 0, 0, [newMatchId], [linkedMatchId]));
+        var analysisRunner = new Fakes.StubMatchAnalysisRunner();
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, stubJob, analysisRunner);
+
+        var linkResult = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
+        var accountId = Assert.IsType<LinkAccountResponse>(Assert.IsType<OkObjectResult>(linkResult).Value).AccountId;
+
+        await controller.Ingest(accountId, count: null, CancellationToken.None);
+
+        Assert.Equal([newMatchId, linkedMatchId], analysisRunner.AnalyzedMatchIds);
     }
 
     [Fact]
