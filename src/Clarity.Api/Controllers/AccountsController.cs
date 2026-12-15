@@ -65,9 +65,11 @@ public sealed class AccountsController(
 
         // Reconstruction + decision detection, on demand, right after ingestion — rather than
         // waiting for Worker's hourly recurring job to get around to it. Best-effort per match: one
-        // bad match's analysis failing shouldn't fail the whole ingest response.
+        // bad match's analysis failing shouldn't fail the whole ingest response. Already-stored
+        // matches this account was just linked to are analyzed too; participants that already have
+        // analysis rows are left untouched by the runner, so only the new one is analyzed.
         var matchesAnalyzed = 0;
-        foreach (var matchId in result.NewlyIngestedMatchIds)
+        foreach (var matchId in result.NewlyIngestedMatchIds.Concat(result.LinkedExistingMatchIds))
         {
             try
             {

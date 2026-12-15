@@ -18,6 +18,16 @@ public interface IMatchRepository
     Task<Match?> GetByRiotMatchIdAsync(string riotMatchId, CancellationToken cancellationToken = default);
     Task<HashSet<string>> GetExistingRiotMatchIdsAsync(IEnumerable<string> riotMatchIds, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Matches with raw JSON in which at least one participant has no analysis rows yet (no knowledge
+    /// state and no decision point), oldest first: newly ingested matches, matches a second linked account
+    /// was just linked to, and matches whose analysis failed earlier.
+    /// </summary>
+    Task<List<Guid>> GetIdsWithUnanalyzedParticipantsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>The match's stored raw Match-V5 JSON, or null if the match doesn't exist or has none.</summary>
+    Task<string?> GetRawMatchJsonAsync(Guid matchId, CancellationToken cancellationToken = default);
+
     /// <summary>Every match one of a player's linked accounts participated in, newest first — the source data for GET /api/v1/matches (Phase 14).</summary>
     Task<List<PlayerMatchRecord>> GetByPlayerIdAsync(Guid playerId, CancellationToken cancellationToken = default);
 
@@ -47,6 +57,23 @@ public sealed class MatchRepository(ClarityDbContext dbContext) : IMatchReposito
             .ToListAsync(cancellationToken);
         return [.. existing];
     }
+
+    public Task<List<Guid>> GetIdsWithUnanalyzedParticipantsAsync(CancellationToken cancellationToken = default) =>
+        dbContext.Matches
+            .Where(m => EF.Property<string?>(m, "RawMatchJson") != null && EF.Property<string?>(m, "RawTimelineJson") != null)
+            .Where(m => dbContext.Participants.Any(p =>
+                p.MatchId == m.Id &&
+                !dbContext.DecisionPoints.Any(d => d.ParticipantId == p.Id) &&
+                !dbContext.PlayerKnowledgeStates.Any(k => k.ParticipantId == p.Id)))
+            .OrderBy(m => m.GameStartUtc)
+            .Select(m => m.Id)
+            .ToListAsync(cancellationToken);
+
+    public Task<string?> GetRawMatchJsonAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        dbContext.Matches
+            .Where(m => m.Id == matchId)
+            .Select(m => EF.Property<string?>(m, "RawMatchJson"))
+            .SingleOrDefaultAsync(cancellationToken);
 
     public async Task AddAsync(
         Match match, string rawMatchJson, string rawTimelineJson, CancellationToken cancellationToken = default)

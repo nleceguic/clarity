@@ -1,5 +1,6 @@
 ﻿using Clarity.Ingestion.MatchIngestion;
 using Clarity.Persistence;
+using Clarity.Persistence.Repositories;
 using Clarity.Worker.Analysis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -8,12 +9,13 @@ namespace Clarity.Worker.Jobs;
 
 /// <summary>
 /// Hangfire calls <see cref="RunForAllLinkedAccountsAsync"/> on the configured recurring
-/// schedule. <see cref="TriggerIngestionForAccountAsync"/> is the on-demand entry point Phase 14
+/// schedule: ingest for every linked account, analyze every match still pending analysis, then
+/// recompute patterns. <see cref="TriggerIngestionForAccountAsync"/> is the on-demand entry point Phase 14
 /// will call from POST /api/v1/accounts/{id}/ingest — not wired to any endpoint yet, exists so
 /// there's something to call.
 /// </summary>
 public sealed class RecurringIngestionScheduler(
-    ClarityDbContext dbContext, IMatchIngestionJob matchIngestionJob,
+    ClarityDbContext dbContext, IMatchIngestionJob matchIngestionJob, IMatchRepository matchRepository,
     IAnalysisPipelineOrchestrator analysisPipelineOrchestrator, ILogger<RecurringIngestionScheduler> logger)
 {
     public async Task RunForAllLinkedAccountsAsync(CancellationToken cancellationToken = default)
@@ -28,6 +30,8 @@ public sealed class RecurringIngestionScheduler(
             await TriggerIngestionForAccountAsync(accountId, cancellationToken: cancellationToken);
         }
 
+        await AnalyzePendingMatchesAsync(cancellationToken);
+
         // Pattern Engine (Spec §16) coordination point: recompute once per finished batch, not
         // once per match ingested above — see AnalysisPipelineOrchestrator.RecomputePatternsForAllPlayersAsync.
         try
@@ -38,6 +42,37 @@ public sealed class RecurringIngestionScheduler(
         {
             logger.LogError(ex, "Pattern recomputation failed after the ingestion batch completed.");
         }
+    }
+
+    /// <summary>
+    /// Analyzes every stored match that still has a participant without analysis rows: what this batch
+    /// just ingested or linked, and anything an earlier run or the Api's on-demand analysis left behind.
+    /// Best-effort per match. Participants that already have analysis rows are left untouched by the
+    /// pipeline, so re-analyzing a match only covers the missing ones.
+    /// </summary>
+    public async Task<int> AnalyzePendingMatchesAsync(CancellationToken cancellationToken = default)
+    {
+        var matchIds = await matchRepository.GetIdsWithUnanalyzedParticipantsAsync(cancellationToken);
+        var analyzed = 0;
+
+        foreach (var matchId in matchIds)
+        {
+            try
+            {
+                if (await analysisPipelineOrchestrator.ReconstructAndPersistAsync(matchId, cancellationToken))
+                {
+                    analyzed++;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                dbContext.ChangeTracker.Clear();
+                logger.LogError(ex, "Analysis failed for match {MatchId}; it stays pending for the next run.", matchId);
+            }
+        }
+
+        logger.LogInformation("Analyzed {Analyzed} of {Pending} pending matches.", analyzed, matchIds.Count);
+        return analyzed;
     }
 
     public async Task TriggerIngestionForAccountAsync(
