@@ -20,7 +20,7 @@ Clarity.Ingestion         Riot API client, account linking, match ingestion, rat
 Clarity.ChampionAdvisor   champion fit-score computation and bucketing
 Clarity.AiCoach           Anthropic client, guardrails, citation verification
 Clarity.Api               ASP.NET Core Web API — composition root, references every other project
-Clarity.Worker            Hangfire background process — recurring ingestion + the analysis pipeline
+Clarity.Worker            Hangfire background process — sync/recompute runs, recurring ingestion, the analysis pipeline
 ```
 
 `frontend/` (Next.js 16 App Router) talks to `Clarity.Api` over REST/JSON. `desktop/` (a lightweight
@@ -119,9 +119,9 @@ visible at `/metrics`.
 
 **Champion Advisor** (`Clarity.ChampionAdvisor`, Phase 13) computes fit scores and buckets
 (`BestFit`/`Potential`/`Challenge`/`Avoid`) from a champion profile and a player profile — the engine
-itself is fully implemented and tested, but **no pipeline stage currently generates real
-`ChampionRecommendation` rows from live player data** (that needs a per-match kill/objective/CS/gold
-aggregation step nothing in the current pipeline produces yet). `GET /api/v1/champions/recommendations`
+itself is fully implemented and tested. `Clarity.Worker.Profile.ChampionRecommendationCalculator` runs it
+as the last step of every analysis run (see below), from the player profile that
+`PlayerProfileCalculator` derives from analyzed matches. `GET /api/v1/champions/recommendations`
 honestly serves whatever's already persisted — today, that's empty for a freshly-onboarded player,
 rather than fabricating recommendations from data that doesn't exist. Together with the root-cause
 evidence-ratio gap above, this is where the as-built system meaningfully diverges from "every
@@ -146,6 +146,131 @@ requiring investigation.
 post-MVP roadmap). `GET /api/v1/duo/{duoId}/insights` exists as a stable route returning
 `501 Not Implemented` so the API contract doesn't change later; no analysis logic sits behind it, and
 none should be inferred from its presence.
+
+## Asynchronous sync and analysis runs
+
+Linking an account, `POST /api/v1/accounts/{id}/ingest` ("sync") and `POST /api/v1/analysis/run`
+return immediately. The work runs in `Clarity.Worker`, and the frontend polls its progress.
+
+```
+Api                                     Postgres                            Worker
+POST /accounts/{id}/ingest ──► analysis.analysis_runs (Queued) ◄──── AnalysisRunJob writes progress
+  202 + Location                hangfire.job (IAnalysisRunJob) ──────► Hangfire server picks it up
+GET /analysis/{id} ◄─────────── analysis.analysis_runs
+```
+
+- **Api** (`Services/AnalysisRunScheduler`) checks ownership, inserts the run as `Queued` and enqueues
+  `Clarity.Ingestion.Runs.IAnalysisRunJob` with `IBackgroundJobClient` into the Worker's Hangfire storage
+  (same database, same serializer settings). The Api runs no Hangfire server. The job interface lives
+  in `Clarity.Ingestion` because both processes reference it and Hangfire stores its type name:
+  moving or renaming it strands queued jobs.
+- **Worker** (`Jobs/AnalysisRunJob`) executes the run and writes its state after every match and step.
+- **One active run per scope.** Partial unique indexes allow one `Queued`/`Fetching`/`Analyzing` run per
+  account, and one active `Recompute` run per player. A second request gets the existing run (`202`
+  with its id). A run whose `updated_at_utc` is older than 30 minutes is treated as lost (job dropped,
+  worker gone past Hangfire's retries): the next request marks it `Failed`/`Interrupted` and starts a
+  new one. A live run writes progress far more often than that. A job whose run was marked interrupted
+  stops at its next progress write, because writes only apply while the run is still active.
+
+### Run kinds and steps
+
+| Kind | Trigger | Steps |
+|---|---|---|
+| `Sync` | link, `POST /accounts/{id}/ingest?count=N` (default 20) | fetch match ids → fetch match + timeline per new match → analyze pending matches → profile → patterns → champion recommendations |
+| `Recompute` | `POST /analysis/run` | analyze pending matches of all the player's accounts → profile → patterns → champion recommendations |
+
+"Analyze" is `AnalysisPipelineOrchestrator.ReconstructAndPersistAsync` (reconstruct → knowledge →
+decisions → errors/strengths) for every stored match in which one of the run's accounts has a
+participant with no analysis rows yet. That also picks up matches an earlier run failed to analyze.
+"Patterns" covers patterns, root causes and prevention rules
+(`RecomputePatternsForPlayerAsync`, in the player's preferred locale). A `Sync` that analyzed nothing
+new skips the three player-level steps.
+
+### State machine
+
+```
+            ┌──────────── (Recompute) ─────────────┐
+            │                                      ▼
+ Queued ──► Fetching ─────────────────────────► Analyzing ──► Completed
+   │           │  FetchingMatchList              AnalyzingMatches     │
+   │           │  FetchingMatches                ComputingProfile     ├─► PartiallyCompleted
+   │           │                                 ComputingPatterns    │
+   │           │                                 ComputingChampionRecommendations
+   │           ▼                                      │               └─► Failed (AllMatchesFailed)
+   └────────► Failed ◄───────────────────────────────┘
+```
+
+- `Completed`: nothing failed.
+- `PartiallyCompleted`: at least one match failed to fetch (Riot error, network error, timeout,
+  unparseable payload) or to analyze, or a player-level step threw. Each failure is recorded in
+  `failures` (`stage` + `riotMatchId`) and the run moves on. A failed fetch stores nothing, so the
+  next sync fetches it again; a failed analysis leaves the match pending for the next run.
+- `Failed`, with `error_code`: `AccountNotFound`, `RiotApiUnavailable` / `RiotDataUnreadable` (the match
+  id list itself could not be fetched), `AllMatchesFailed` (every match the run touched failed),
+  `Interrupted`, `EnqueueFailed`, `Internal`.
+- Worker shutdown: the job rethrows the cancellation, the run stays active and Hangfire runs the job
+  again on the next start. Re-execution resets the counters and starts from the first step. That is
+  safe: ingestion skips stored matches and analysis skips analyzed participants.
+
+### Endpoint contract
+
+`POST /api/v1/accounts/{id}/ingest?count=20` → `401` no token, `404` unknown account, `403` another
+player's account, otherwise:
+
+```http
+HTTP/1.1 202 Accepted
+Location: /api/v1/analysis/01939c2e-7a51-7c3e-9a0b-5f0c1d2e3f40
+
+{ "runId": "01939c2e-7a51-7c3e-9a0b-5f0c1d2e3f40", "accountId": "01939c2e-…", "kind": "Sync",
+  "status": "Queued", "currentStep": null, "matchesTotal": null, "matchesFetched": 0,
+  "matchesSkipped": 0, "matchesToAnalyze": null, "matchesAnalyzed": 0, "matchesFailed": 0,
+  "failures": [], "errorCode": null, "errorSummary": null, "createdAtUtc": "2026-12-15T15:02:11Z",
+  "startedAtUtc": null, "updatedAtUtc": "2026-12-15T15:02:11Z", "completedAtUtc": null }
+```
+
+`POST /api/v1/accounts/link` returns `200` as before, plus `analysisRunId`. That id is null only if
+the run could not be queued; the link still succeeded. `POST /api/v1/analysis/run` returns `202` with
+the same body and `kind: "Recompute"` (`accountId` and `matchesTotal` null).
+
+`GET /api/v1/analysis/{id}` → `401`, `404` unknown run, `403` another player's run, otherwise `200`
+with the same shape. Mid-run and after a partial failure:
+
+```json
+{ "status": "Analyzing", "currentStep": "AnalyzingMatches", "matchesTotal": 20, "matchesFetched": 18,
+  "matchesSkipped": 1, "matchesToAnalyze": 18, "matchesAnalyzed": 7, "matchesFailed": 1,
+  "failures": [{ "stage": "FetchMatch", "riotMatchId": "EUW1_7212345678" }], "errorCode": null,
+  "errorSummary": null, "…": "…" }
+
+{ "status": "PartiallyCompleted", "currentStep": null, "matchesFailed": 1,
+  "errorSummary": "1 match(es) couldn't be processed; they will be retried on the next sync.", "…": "…" }
+```
+
+Progress: while `Fetching`, `matchesFetched + matchesSkipped + fetch failures` grows to `matchesTotal`
+(`matchesFetched` counts matches stored before this run too). While analyzing, `matchesAnalyzed +
+analysis failures` grows to `matchesToAnalyze`. `matchesTotal` and `matchesToAnalyze` stay `null` until
+known, rather than guessed. `errorSummary` is localized from `X-Locale` at read time; `errorCode` and
+`failures[].stage` are stable codes for the frontend.
+
+### Rate limiting and duration
+
+Only the Worker calls Riot's match endpoints, through its single `TokenBucketLimiter` (dev-key defaults:
+20 requests/1 s and 100 requests/120 s). The Api no longer registers a limiter; account linking's three
+lookups (account, summoner, league) were never throttled and still aren't. A 20-match sync with no
+stored matches costs 1 + 2×20 = 41 requests, inside one 120 s window, so a single run is not
+throttled. Back-to-back runs (several accounts, or the hourly job) exhaust the long window. After
+that, the limiter admits about 0.83 requests/s, roughly 50 s per 20 matches, and the progress
+counters move at that pace. `AnalysisRunJobIntegrationTests` runs a 20-match sync against the
+fixture fakes (no network latency, real limiter, real pipeline, Postgres in a container) in about
+12 s, almost all of it analysis.
+
+### Known limitations
+
+- The hourly `RecurringIngestionScheduler` still ingests and analyzes outside this mechanism, with no
+  run record. It can analyze the same match at the same time as a run. The pipeline's "skip analyzed
+  participants" check is not atomic, so a race could duplicate rows. This was already possible
+  between the old on-demand endpoint and the hourly job.
+- Two `Sync` runs for two accounts of the same player can recompute that player's profile and
+  patterns concurrently. A conflicting write fails its step, and the run ends `PartiallyCompleted`.
 
 ## Ownership & auth model
 

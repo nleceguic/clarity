@@ -61,7 +61,7 @@ double-underscore environment-variable syntax if you genuinely need to change on
 | `JwtSettings:AccessTokenExpirationMinutes` | `15` | Access token lifetime |
 | `JwtSettings:RefreshTokenExpirationDays` | `7` | Refresh token lifetime |
 | `RateLimiting:PermitLimit` / `:WindowSeconds` | `100` / `60` | Clarity's own per-player API rate limit (Phase 18 — distinct from the Riot-facing limiter below) |
-| `RateLimiter:AppShortWindowCapacity`, `AppLongWindowCapacity`, `MatchBucketCapacity`, etc. | see `Clarity.Ingestion.RateLimiting` | Outbound Riot API token-bucket limiter tuning (Phase 6) |
+| `RateLimiter:AppShortWindowCapacity`, `AppLongWindowCapacity`, `MatchBucketCapacity`, etc. | see `Clarity.Ingestion.RateLimiting` | Outbound Riot API token-bucket limiter tuning (Phase 6). Read by the worker only: the API no longer calls Riot's match endpoints |
 | `Anthropic:Model`, `Anthropic:MaxTokens`, `Anthropic:TimeoutSeconds` | see `Clarity.AiCoach.Anthropic` client defaults | LLM call tuning |
 | `Ingestion:CronExpression` | Hourly (`Cron.Hourly()`) | Worker's recurring match-ingestion schedule |
 | `KnowledgeBackfill:RunOnStartup` (env `KnowledgeBackfill__RunOnStartup`) | `false` | When `true`, the worker enqueues one knowledge backfill at startup: knowledge rows for decision points that have none at their timestamp (matches analyzed before B1). Inserts knowledge rows only, never decision points; idempotent. Matches without raw JSON are skipped |
