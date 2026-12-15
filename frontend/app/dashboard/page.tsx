@@ -1,11 +1,14 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import useSWR, { mutate } from "swr";
 import { api } from "@/lib/api-client";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { InsufficientDataNotice } from "@/components/dashboard/InsufficientDataNotice";
 import { AccountLinkForm } from "@/components/dashboard/AccountLinkForm";
 import { LinkedAccountBar } from "@/components/dashboard/LinkedAccountBar";
+import { AnalysisRunProgress } from "@/components/dashboard/AnalysisRunProgress";
+import { isAnalysisRunActive, useAnalysisRun } from "@/components/dashboard/useAnalysisRun";
 import { MatchCard } from "@/components/dashboard/MatchCard";
 import { TaxonomyIcon } from "@/components/training/TaxonomyIcon";
 import { formatPercent } from "@/lib/format";
@@ -27,6 +30,14 @@ export default function DashboardPage() {
   const training = useSWR("training-current", api.getTrainingCurrent);
   const matches = useSWR("matches", api.getMatches);
 
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const run = useAnalysisRun(activeRunId, refreshDashboardData);
+  const handleRunStarted = useCallback((runId: string | null) => {
+    setActiveRunId(runId);
+    // The account list changes on link; the rest refreshes again when the run ends.
+    void refreshDashboardData();
+  }, []);
+
   if (accounts.error || profile.error || patterns.error || strengths.error || training.error || matches.error) {
     return <p className="text-severity-high">{t("dashboard.loadError")}</p>;
   }
@@ -45,10 +56,15 @@ export default function DashboardPage() {
       <h1 className="text-xl font-semibold text-navy">{t("dashboard.title")}</h1>
 
       {accounts.data.length === 0 ? (
-        <AccountLinkForm onLinked={refreshDashboardData} />
+        <AccountLinkForm onLinked={handleRunStarted} />
       ) : (
-        <LinkedAccountBar account={accounts.data[0]} onSynced={refreshDashboardData} />
+        <LinkedAccountBar
+          account={accounts.data[0]}
+          syncInProgress={activeRunId !== null && run.error === undefined && isAnalysisRunActive(run.data)}
+          onSyncStarted={handleRunStarted}
+        />
       )}
+      {activeRunId && <AnalysisRunProgress run={run.data} pollFailed={run.error !== undefined} />}
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <StatCard
