@@ -79,8 +79,9 @@ dotnet test tests/Clarity.AiCoach.Evals --configuration Release
 ```
 
 The failure message lists exactly which golden example failed and why (e.g.
-`Missing required content: "0.75"`) — `EvalReportWriter` also (re)writes
-`tests/Clarity.AiCoach.Evals/EvalResults/eval-report.md` on every run, which is the tracked artifact
+`Missing required content: "0.75"`) — `EvalReportWriter` also rewrites
+`tests/Clarity.AiCoach.Evals/EvalResults/eval-report.md` whenever the results change (a run with
+identical results leaves it untouched, timestamp included), which is the tracked artifact
 `docs/architecture.md`'s observability table refers to for comparing consecutive runs.
 
 **Fix:** this is a content/prompt-quality regression, not an infrastructure issue — compare the
