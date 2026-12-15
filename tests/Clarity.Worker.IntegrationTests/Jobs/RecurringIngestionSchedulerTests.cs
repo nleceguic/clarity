@@ -28,8 +28,8 @@ public sealed class RecurringIngestionSchedulerTests(PostgresFixture fixture)
     /// <summary>Ingestion is not under test here: matches are seeded straight into the database.</summary>
     private sealed class NoNewMatchesIngestionJob : IMatchIngestionJob
     {
-        public Task<MatchIngestionResult> IngestRecentMatchesAsync(Guid accountId, int count = 20, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new MatchIngestionResult(0, 0, 0, 0, 0, [], []));
+        public Task<MatchIngestionResult> IngestRecentMatchesAsync(Guid accountId, int count = 20, CancellationToken cancellationToken = default, IMatchIngestionProgress? progress = null) =>
+            Task.FromResult(new MatchIngestionResult(0, 0, 0, 0, 0, [], [], []));
     }
 
     private static RecurringIngestionScheduler BuildScheduler(ClarityDbContext dbContext)

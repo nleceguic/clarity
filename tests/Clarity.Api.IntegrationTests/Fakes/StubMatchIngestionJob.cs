@@ -8,7 +8,7 @@ public sealed class StubMatchIngestionJob(MatchIngestionResult result) : IMatchI
     public Guid? LastAccountId { get; private set; }
     public int? LastCount { get; private set; }
 
-    public Task<MatchIngestionResult> IngestRecentMatchesAsync(Guid accountId, int count = 20, CancellationToken cancellationToken = default)
+    public Task<MatchIngestionResult> IngestRecentMatchesAsync(Guid accountId, int count = 20, CancellationToken cancellationToken = default, IMatchIngestionProgress? progress = null)
     {
         LastAccountId = accountId;
         LastCount = count;

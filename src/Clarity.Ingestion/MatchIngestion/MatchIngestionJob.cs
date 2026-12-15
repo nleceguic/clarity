@@ -21,11 +21,11 @@ public sealed class MatchIngestionJob(
     ILogger<MatchIngestionJob> logger) : IMatchIngestionJob
 {
     public async Task<MatchIngestionResult> IngestRecentMatchesAsync(
-        Guid accountId, int count = 20, CancellationToken cancellationToken = default)
+        Guid accountId, int count = 20, CancellationToken cancellationToken = default, IMatchIngestionProgress? progress = null)
     {
         try
         {
-            var result = await IngestRecentMatchesCoreAsync(accountId, count, cancellationToken);
+            var result = await IngestRecentMatchesCoreAsync(accountId, count, progress, cancellationToken);
             IngestionMetrics.JobsCompleted.Add(1, new KeyValuePair<string, object?>("outcome", "success"));
             return result;
         }
@@ -44,7 +44,7 @@ public sealed class MatchIngestionJob(
     }
 
     private async Task<MatchIngestionResult> IngestRecentMatchesCoreAsync(
-        Guid accountId, int count, CancellationToken cancellationToken)
+        Guid accountId, int count, IMatchIngestionProgress? progress, CancellationToken cancellationToken)
     {
         var account = await accountRepository.GetByIdAsync(accountId, cancellationToken)
             ?? throw new MatchIngestionException($"No account found with id '{accountId}'.");
@@ -63,36 +63,81 @@ public sealed class MatchIngestionJob(
         var existingIds = await matchRepository.GetExistingRiotMatchIdsAsync(candidateMatchIds, cancellationToken);
         var newMatchIds = candidateMatchIds.Where(id => !existingIds.Contains(id)).ToList();
 
+        if (progress is not null)
+        {
+            await progress.MatchListFetchedAsync(candidateMatchIds.Count, existingIds.Count, cancellationToken);
+        }
+
         var ingested = 0;
         var skippedNonRanked = 0;
         var skippedNotFound = 0;
         var newlyIngestedMatchIds = new List<Guid>();
+        var failedRiotMatchIds = new List<string>();
 
         foreach (var matchId in newMatchIds)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            var (outcome, matchDto, timelineDto) = await FetchMatchAsync(matchId, cancellationToken);
+            switch (outcome)
+            {
+                case MatchFetchOutcome.SkippedNotRanked:
+                    skippedNonRanked++;
+                    break;
+                case MatchFetchOutcome.SkippedNotFound:
+                    skippedNotFound++;
+                    break;
+                case MatchFetchOutcome.Failed:
+                    failedRiotMatchIds.Add(matchId);
+                    break;
+                case MatchFetchOutcome.Stored:
+                    newlyIngestedMatchIds.Add(await StoreMatchAsync(account, matchId, matchDto!, timelineDto!, cancellationToken));
+                    ingested++;
+                    break;
+            }
+
+            if (progress is not null)
+            {
+                await progress.MatchProcessedAsync(matchId, outcome, cancellationToken);
+            }
+        }
+
+        var linkedExistingMatchIds = await LinkExistingMatchesAsync(account, existingIds, cancellationToken);
+
+        return new MatchIngestionResult(
+            candidateMatchIds.Count, ingested, existingIds.Count, skippedNonRanked, skippedNotFound,
+            newlyIngestedMatchIds, linkedExistingMatchIds, failedRiotMatchIds);
+    }
+
+    /// <summary>
+    /// Fetches one match and, if it is ranked, its timeline. Riot-side failures for this one match are
+    /// returned as <see cref="MatchFetchOutcome.Failed"/> so the batch continues; cancellation of the
+    /// batch itself still propagates.
+    /// </summary>
+    private async Task<(MatchFetchOutcome Outcome, MatchDto? Match, MatchTimelineDto? Timeline)> FetchMatchAsync(
+        string matchId, CancellationToken cancellationToken)
+    {
+        try
+        {
             var matchResult = await CallWithRateLimitRetryAsync(
                 ct => riotApiClient.GetMatchByIdAsync(matchId, ct), cancellationToken);
             if (matchResult is RiotApiResult<MatchDto>.NotFound)
             {
                 logger.LogWarning("Match {MatchId} 404'd on fetch (likely a remade/cancelled game) — skipping.", matchId);
-                skippedNotFound++;
-                continue;
+                return (MatchFetchOutcome.SkippedNotFound, null, null);
             }
 
             if (matchResult is RiotApiResult<MatchDto>.ParseError matchParseError)
             {
-                logger.LogWarning("Match {MatchId} failed to parse: {Message} — skipping.", matchId, matchParseError.Message);
-                continue;
+                logger.LogWarning("Match {MatchId} failed to parse: {Message} — marking it failed.", matchId, matchParseError.Message);
+                return (MatchFetchOutcome.Failed, null, null);
             }
 
             var matchDto = ((RiotApiResult<MatchDto>.Success)matchResult).Value;
 
             if (!options.RankedQueueIds.Contains(matchDto.Info.QueueId))
             {
-                skippedNonRanked++;
-                continue;
+                return (MatchFetchOutcome.SkippedNotRanked, null, null);
             }
 
             var timelineResult = await CallWithRateLimitRetryAsync(
@@ -100,54 +145,60 @@ public sealed class MatchIngestionJob(
             if (timelineResult is RiotApiResult<MatchTimelineDto>.NotFound)
             {
                 logger.LogWarning("Match {MatchId} has no timeline available — skipping.", matchId);
-                skippedNotFound++;
-                continue;
+                return (MatchFetchOutcome.SkippedNotFound, null, null);
             }
 
             if (timelineResult is RiotApiResult<MatchTimelineDto>.ParseError timelineParseError)
             {
-                logger.LogWarning("Timeline for {MatchId} failed to parse: {Message} — skipping.", matchId, timelineParseError.Message);
-                continue;
+                logger.LogWarning("Timeline for {MatchId} failed to parse: {Message} — marking it failed.", matchId, timelineParseError.Message);
+                return (MatchFetchOutcome.Failed, null, null);
             }
 
-            var timelineDto = ((RiotApiResult<MatchTimelineDto>.Success)timelineResult).Value;
+            return (MatchFetchOutcome.Stored, matchDto, ((RiotApiResult<MatchTimelineDto>.Success)timelineResult).Value);
+        }
+        catch (Exception ex) when (IsSingleMatchRiotFailure(ex, cancellationToken))
+        {
+            logger.LogWarning(ex, "Fetching match {MatchId} failed — marking it failed and continuing the batch.", matchId);
+            return (MatchFetchOutcome.Failed, null, null);
+        }
+    }
 
-            var match = new Match
-            {
-                Id = Guid.CreateVersion7(),
-                RiotMatchId = matchId,
-                GameVersion = matchDto.Info.GameVersion,
-                QueueId = matchDto.Info.QueueId,
-                GameStartUtc = DateTimeOffset.FromUnixTimeMilliseconds(matchDto.Info.GameStartTimestamp),
-                DurationSeconds = ResolveDurationSeconds(matchDto.Info),
-            };
+    /// <summary>An HttpClient timeout surfaces as a TaskCanceledException without the caller's token being cancelled.</summary>
+    private static bool IsSingleMatchRiotFailure(Exception ex, CancellationToken cancellationToken) =>
+        ex is RiotApiUnexpectedStatusException or HttpRequestException ||
+        (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 
-            var rawMatchJson = JsonSerializer.Serialize(matchDto, RiotApiJsonOptions.Default);
-            var rawTimelineJson = JsonSerializer.Serialize(timelineDto, RiotApiJsonOptions.Default);
+    private async Task<Guid> StoreMatchAsync(
+        Account account, string matchId, MatchDto matchDto, MatchTimelineDto timelineDto, CancellationToken cancellationToken)
+    {
+        var match = new Match
+        {
+            Id = Guid.CreateVersion7(),
+            RiotMatchId = matchId,
+            GameVersion = matchDto.Info.GameVersion,
+            QueueId = matchDto.Info.QueueId,
+            GameStartUtc = DateTimeOffset.FromUnixTimeMilliseconds(matchDto.Info.GameStartTimestamp),
+            DurationSeconds = ResolveDurationSeconds(matchDto.Info),
+        };
 
-            await matchRepository.AddAsync(match, rawMatchJson, rawTimelineJson, cancellationToken);
+        var rawMatchJson = JsonSerializer.Serialize(matchDto, RiotApiJsonOptions.Default);
+        var rawTimelineJson = JsonSerializer.Serialize(timelineDto, RiotApiJsonOptions.Default);
 
-            var ownParticipant = matchDto.Info.Participants.SingleOrDefault(p => p.Puuid == account.Puuid);
-            if (ownParticipant is null)
-            {
-                logger.LogWarning(
-                    "Match {MatchId} has no participant matching account {AccountId}'s PUUID — skipping participant linkage.",
-                    matchId, accountId);
-            }
-            else
-            {
-                await participantRepository.AddAsync(BuildParticipant(match.Id, accountId, ownParticipant), cancellationToken);
-            }
+        await matchRepository.AddAsync(match, rawMatchJson, rawTimelineJson, cancellationToken);
 
-            newlyIngestedMatchIds.Add(match.Id);
-            ingested++;
+        var ownParticipant = matchDto.Info.Participants.SingleOrDefault(p => p.Puuid == account.Puuid);
+        if (ownParticipant is null)
+        {
+            logger.LogWarning(
+                "Match {MatchId} has no participant matching account {AccountId}'s PUUID — skipping participant linkage.",
+                matchId, account.Id);
+        }
+        else
+        {
+            await participantRepository.AddAsync(BuildParticipant(match.Id, account.Id, ownParticipant), cancellationToken);
         }
 
-        var linkedExistingMatchIds = await LinkExistingMatchesAsync(account, existingIds, cancellationToken);
-
-        return new MatchIngestionResult(
-            candidateMatchIds.Count, ingested, existingIds.Count, skippedNonRanked, skippedNotFound,
-            newlyIngestedMatchIds, linkedExistingMatchIds);
+        return match.Id;
     }
 
     /// <summary>

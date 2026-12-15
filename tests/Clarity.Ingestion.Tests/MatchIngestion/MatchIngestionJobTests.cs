@@ -275,6 +275,83 @@ public sealed class MatchIngestionJobTests
         Assert.Contains(matchRepository.AddedMatches, a => a.Match.RiotMatchId == matchIds[1]);
     }
 
+    private sealed class RecordingProgress : IMatchIngestionProgress
+    {
+        public List<string> Events { get; } = [];
+
+        public Task MatchListFetchedAsync(int candidateCount, int alreadyStoredCount, CancellationToken cancellationToken)
+        {
+            Events.Add($"list:{candidateCount}:{alreadyStoredCount}");
+            return Task.CompletedTask;
+        }
+
+        public Task MatchProcessedAsync(string riotMatchId, MatchFetchOutcome outcome, CancellationToken cancellationToken)
+        {
+            Events.Add($"{riotMatchId}:{outcome}");
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task IngestRecentMatchesAsync_OneMatchFailsAtRiot_MarksItFailedAndIngestsTheRest()
+    {
+        var matchIds = new[] { "NA1_5000000001", "NA1_5000000002", "NA1_5000000003" };
+
+        HttpResponseMessage Responder(HttpRequestMessage request)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            if (path.EndsWith("/ids"))
+            {
+                return JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(matchIds));
+            }
+
+            if (path.EndsWith(matchIds[1] + "/timeline"))
+            {
+                return JsonResponse(HttpStatusCode.InternalServerError, "{}");
+            }
+
+            return path.EndsWith("timeline")
+                ? JsonResponse(HttpStatusCode.OK, LoadFixture("timeline_full.json"))
+                : JsonResponse(HttpStatusCode.OK, LoadFixture("match_full.json"));
+        }
+
+        var matchRepository = new FakeMatchRepository();
+        var accountId = Guid.CreateVersion7();
+        var job = BuildJob(Responder, matchRepository, accountId);
+        var progress = new RecordingProgress();
+
+        var result = await job.IngestRecentMatchesAsync(accountId, count: 3, progress: progress);
+
+        Assert.Equal(2, result.NewMatchesIngested);
+        Assert.Equal([matchIds[1]], result.FailedRiotMatchIds);
+        Assert.DoesNotContain(matchRepository.AddedMatches, a => a.Match.RiotMatchId == matchIds[1]);
+        Assert.Equal(
+            ["list:3:0", $"{matchIds[0]}:Stored", $"{matchIds[1]}:Failed", $"{matchIds[2]}:Stored"],
+            progress.Events);
+    }
+
+    [Fact]
+    public async Task IngestRecentMatchesAsync_UnparseableMatch_IsReportedAsFailedNotSkipped()
+    {
+        var matchIds = new[] { "NA1_6000000001" };
+
+        HttpResponseMessage Responder(HttpRequestMessage request) =>
+            request.RequestUri!.AbsolutePath.EndsWith("/ids")
+                ? JsonResponse(HttpStatusCode.OK, JsonSerializer.Serialize(matchIds))
+                : JsonResponse(HttpStatusCode.OK, LoadFixture("match_malformed.json"));
+
+        var matchRepository = new FakeMatchRepository();
+        var accountId = Guid.CreateVersion7();
+        var job = BuildJob(Responder, matchRepository, accountId);
+        var progress = new RecordingProgress();
+
+        var result = await job.IngestRecentMatchesAsync(accountId, count: 1, progress: progress);
+
+        Assert.Equal(0, result.NewMatchesIngested);
+        Assert.Equal(matchIds, result.FailedRiotMatchIds);
+        Assert.Equal(["list:1:0", $"{matchIds[0]}:Failed"], progress.Events);
+    }
+
     [Fact]
     public async Task IngestRecentMatchesAsync_20FreshRankedMatches_CostsExactlyOnePlusTwoNRequests()
     {

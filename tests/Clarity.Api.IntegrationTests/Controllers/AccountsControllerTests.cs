@@ -35,7 +35,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         var service = new AccountLinkingService(riotClient, accountRepository);
         var controller = new AccountsController(
             service, accountRepository,
-            matchIngestionJob ?? new Fakes.StubMatchIngestionJob(new MatchIngestionResult(0, 0, 0, 0, 0, [], [])),
+            matchIngestionJob ?? new Fakes.StubMatchIngestionJob(new MatchIngestionResult(0, 0, 0, 0, 0, [], [], [])),
             matchAnalysisRunner ?? new Fakes.StubMatchAnalysisRunner(),
             new Fakes.StubPlayerProfileCalculator(),
             new Fakes.StubPlayerAnalysisRunner(new AnalysisRunResponse(Guid.Empty, "Completed", true, null, 0, 0, 0, DateTimeOffset.UtcNow)),
@@ -182,7 +182,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         var service = new AccountLinkingService(riotClient, accountRepository);
         var controller = new AccountsController(
             service, accountRepository,
-            new Fakes.StubMatchIngestionJob(new MatchIngestionResult(0, 0, 0, 0, 0, [], [])),
+            new Fakes.StubMatchIngestionJob(new MatchIngestionResult(0, 0, 0, 0, 0, [], [], [])),
             new Fakes.StubMatchAnalysisRunner(),
             new Fakes.StubPlayerProfileCalculator(),
             new Fakes.StubPlayerAnalysisRunner(new AnalysisRunResponse(Guid.Empty, "Completed", true, null, 0, 0, 0, DateTimeOffset.UtcNow)),
@@ -216,7 +216,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     {
         var playerId = await CreatePlayerAsync();
         await using var dbContext = fixture.CreateDbContext();
-        var stubJob = new Fakes.StubMatchIngestionJob(new MatchIngestionResult(10, 3, 7, 2, 1, [], []));
+        var stubJob = new Fakes.StubMatchIngestionJob(new MatchIngestionResult(10, 3, 7, 2, 1, [], [], []));
         var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, stubJob);
 
         var linkResult = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
@@ -238,7 +238,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         await using var dbContext = fixture.CreateDbContext();
         var newMatchId = Guid.CreateVersion7();
         var linkedMatchId = Guid.CreateVersion7();
-        var stubJob = new Fakes.StubMatchIngestionJob(new MatchIngestionResult(2, 1, 1, 0, 0, [newMatchId], [linkedMatchId]));
+        var stubJob = new Fakes.StubMatchIngestionJob(new MatchIngestionResult(2, 1, 1, 0, 0, [newMatchId], [linkedMatchId], []));
         var analysisRunner = new Fakes.StubMatchAnalysisRunner();
         var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, stubJob, analysisRunner);
 
