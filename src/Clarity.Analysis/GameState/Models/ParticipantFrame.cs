@@ -14,4 +14,10 @@ public sealed record ParticipantFrame
     public required int Xp { get; init; }
     public required int MinionsKilled { get; init; }
     public required int JungleMinionsKilled { get; init; }
+
+    /// <summary>
+    /// Cumulative damage dealt to champions up to this frame, from the frame's <c>damageStats</c>.
+    /// Null when the raw frame carries no damage stats: unknown, never assumed to be zero.
+    /// </summary>
+    public int? TotalDamageDoneToChampions { get; init; }
 }

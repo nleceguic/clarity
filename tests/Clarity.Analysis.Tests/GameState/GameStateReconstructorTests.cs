@@ -38,6 +38,42 @@ public sealed class GameStateReconstructorTests
     }
 
     [Fact]
+    public void Reconstruct_FullFixture_CarriesCumulativeDamageToChampionsPerFrame()
+    {
+        var result = Reconstructor.Reconstruct(LoadFixture("timeline.json"), LoadFixture("match.json"));
+
+        var participant1Frames = result.ParticipantFrameSeries.Single(s => s.ParticipantId == 1).Frames;
+        Assert.Equal(1100, participant1Frames[0].TotalDamageDoneToChampions);
+        Assert.Equal(1600, participant1Frames[1].TotalDamageDoneToChampions);
+    }
+
+    [Fact]
+    public void Reconstruct_FrameWithoutDamageStats_LeavesDamageUnknown()
+    {
+        const string timeline = """
+            {
+              "metadata": { "matchId": "EUW1_1" },
+              "info": {
+                "frameInterval": 60000,
+                "frames": [
+                  {
+                    "timestamp": 60000,
+                    "participantFrames": {
+                      "1": { "participantId": 1, "position": { "x": 1, "y": 1 }, "currentGold": 0, "totalGold": 0, "level": 1, "xp": 0, "minionsKilled": 0, "jungleMinionsKilled": 0 }
+                    },
+                    "events": []
+                  }
+                ]
+              }
+            }
+            """;
+
+        var result = Reconstructor.Reconstruct(timeline, LoadFixture("match.json"));
+
+        Assert.Null(result.ParticipantFrameSeries.Single().Frames.Single().TotalDamageDoneToChampions);
+    }
+
+    [Fact]
     public void Reconstruct_FullFixture_EventsAreChronologicallySortedAcrossFrames()
     {
         var result = Reconstructor.Reconstruct(LoadFixture("timeline.json"), LoadFixture("match.json"));
