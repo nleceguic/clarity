@@ -64,3 +64,40 @@ where not exists (
   select 1 from analysis.player_knowledge_states k
   where k.participant_id = d.participant_id and k.timestamp_ms = d.timestamp_ms);
 ```
+
+## Ganks sin kill en partidas ya analizadas (B2)
+
+**Estado:** pendiente, sin efecto hoy. No hay ningún entorno con partidas reales analizadas: `deploy.yml`
+nunca se ha ejecutado y la única partida local es la del seed de los E2E, sin JSON crudo.
+
+### Qué es
+
+Desde B2 (PR #10), `GankDetector` también registra ganks que no acaban en una kill del jungla: cuando
+muere el jungla (`ObserverDeath`), cuando muere un laner aliado (`AllyDeath`) y cuando hay combate sin
+kill (`Presence`). `DecisionPointDetector` pasa a 1.1.0 y `GameStateReconstructor` a 1.1.0.
+
+Las partidas analizadas **antes** de B2 no tienen esos ganks. El pipeline no vuelve a detectar
+decisiones de un participante que ya las tiene (PR #7), sea cual sea su `engine_version`, así que no
+los añade. Hoy no existe ninguna forma de rellenarlos.
+
+### Qué haría falta
+
+Si llega a haber partidas reales analizadas con 1.0.0, un reanálisis por versión: generar las
+decisiones de 1.1.0 como filas nuevas junto a las de 1.0.0 (Spec §11: una versión nueva del motor se
+guarda aparte, no sobrescribe) y que las lecturas usen la versión más reciente. Antes de construirlo,
+comprobar cuántas hay:
+
+```sql
+select count(distinct participant_id) from analysis.decision_points
+where engine_version = '1.0.0';
+```
+
+### Seguimiento fuera de B2
+
+- `CountergankDetector` tiene el mismo sesgo de resultado: solo detecta un contragank si hay una kill
+  de represalia.
+- `RegionClassifier` etiqueta la diagonal de mid como `RIVER`. Distorsiona el score true-state de
+  todo el motor (se ve en la entrada de 10:00 de `decision-report-gank.golden.json`).
+- `PatternEngine` pondera el impacto por confianza, así que los ganks inferidos pesan menos que los
+  que acaban en kill.
+- Los umbrales de B2 se fijaron con fixtures sintéticos. Medirlos contra partidas reales cuando las haya.
