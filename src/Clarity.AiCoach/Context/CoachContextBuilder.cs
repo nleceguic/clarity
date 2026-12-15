@@ -83,7 +83,7 @@ public sealed class CoachContextBuilder(
             items.Add(new PatternContextItem(
                 pattern.Id, pattern.TaxonomyCode.ToString(), pattern.Occurrences, pattern.GamesAffected,
                 pattern.GamesSampled, pattern.Trend.ToString(), pattern.Impact,
-                rootCause?.CauseDescription, preventionRule?.Description));
+                rootCause?.CauseDescription, preventionRule?.Description, pattern.Confidence));
         }
 
         return items;

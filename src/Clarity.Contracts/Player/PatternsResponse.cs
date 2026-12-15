@@ -18,6 +18,7 @@ public sealed record PatternResponse(
     int GamesSampled,
     string Trend,
     decimal Impact,
+    decimal? Confidence, // average confidence of the pattern's occurrences; null until the pattern is recomputed
     RootCauseResponse? RootCause,
     PreventionRuleResponse? PreventionRule);
 

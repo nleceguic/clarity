@@ -29,6 +29,7 @@ public sealed class PatternConfiguration : IEntityTypeConfiguration<Pattern>
         builder.Property(p => p.GamesSampled).IsRequired();
         builder.Property(p => p.Trend).HasConversion<string>().IsRequired();
         builder.Property(p => p.Impact).HasColumnType("numeric(6,3)").IsRequired();
+        builder.Property(p => p.Confidence).HasColumnType("numeric(4,3)");
 
         builder.HasOne<PlayerProfile>()
             .WithMany()

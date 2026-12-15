@@ -814,6 +814,10 @@ namespace Clarity.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<decimal?>("Confidence")
+                        .HasColumnType("numeric(4,3)")
+                        .HasColumnName("confidence");
+
                     b.Property<int>("GamesAffected")
                         .HasColumnType("integer")
                         .HasColumnName("games_affected");

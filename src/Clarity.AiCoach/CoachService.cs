@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Text;
 using Clarity.AiCoach.Anthropic;
 using Clarity.AiCoach.Context;
 using Clarity.AiCoach.Guardrails;
@@ -117,7 +118,7 @@ public sealed class CoachService(
         foreach (var pattern in context.Patterns)
         {
             sb.AppendLine(FormattableString.Invariant(
-                $"- id={pattern.Id} taxonomyCode={pattern.TaxonomyCode} occurrences={pattern.Occurrences} gamesAffected={pattern.GamesAffected} gamesSampled={pattern.GamesSampled} trend={pattern.Trend} impact={pattern.Impact:0.00} rootCause={Quote(pattern.RootCauseDescription)} preventionRule={Quote(pattern.PreventionRuleDescription)}"));
+                $"- id={pattern.Id} taxonomyCode={pattern.TaxonomyCode} occurrences={pattern.Occurrences} gamesAffected={pattern.GamesAffected} gamesSampled={pattern.GamesSampled} trend={pattern.Trend} impact={pattern.Impact:0.00} confidence={(pattern.Confidence is { } patternConfidence ? patternConfidence.ToString("0.00", CultureInfo.InvariantCulture) : "unknown")} rootCause={Quote(pattern.RootCauseDescription)} preventionRule={Quote(pattern.PreventionRuleDescription)}"));
         }
 
         sb.AppendLine();

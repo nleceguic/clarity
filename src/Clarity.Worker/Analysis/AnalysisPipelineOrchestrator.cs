@@ -378,6 +378,7 @@ public sealed class AnalysisPipelineOrchestrator(
                 GamesSampled = computed.GamesSampled,
                 Trend = computed.Trend,
                 Impact = computed.Impact,
+                Confidence = computed.Confidence,
             };
 
             await patternRepository.UpsertAsync(pattern, cancellationToken);
@@ -428,6 +429,7 @@ public sealed class AnalysisPipelineOrchestrator(
                 GamesSampled = pattern.GamesSampled,
                 Trend = pattern.Trend,
                 Impact = pattern.Impact,
+                Confidence = pattern.Confidence,
             },
             EvidenceRatios = new Dictionary<string, decimal>(),
         };

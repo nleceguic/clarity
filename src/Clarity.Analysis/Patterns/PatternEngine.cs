@@ -19,9 +19,12 @@ namespace Clarity.Analysis.Patterns;
 /// threshold (either sign) is a real, visible drift over the window and is classified Increasing/
 /// Decreasing; anything smaller is Stable.
 ///
-/// Impact: an occurrence-weighted average of (severity weight × confidence) across every occurrence of
-/// that taxonomy code, giving equal-standing weight to both how severe the classifier judged each
-/// instance and how confident it was. <see cref="HighImpactThreshold"/>/<see cref="MediumImpactThreshold"/>
+/// Impact: the average severity weight across every occurrence of that taxonomy code: how much the
+/// pattern costs when it happens. Confidence is not folded into it: an error the detector inferred
+/// (e.g. a gank without a kill, detection confidence 0.55) costs as much as one anchored by a kill, so
+/// weighting impact by confidence would make the same mistake look smaller depending on how it ended.
+/// Confidence is reported next to it instead, as the average confidence of those occurrences.
+/// <see cref="HighImpactThreshold"/>/<see cref="MediumImpactThreshold"/>
 /// convert the resulting [0,1] score into the spec's own qualitative Low/Medium/High label (Spec §16's
 /// worked example presents impact as a label, "Impact: High" — Phase 1 modeled
 /// <see cref="Pattern.Impact"/> as the underlying numeric score instead of that literal string column,
@@ -58,7 +61,7 @@ public sealed class PatternEngine : IPatternEngine
 
             return BuildPattern(
                 code.ToString(), perMatchOccurrences.Select(o => o.Count).ToList(),
-                all.Select(o => (SeverityWeight(o.Severity), o.Confidence.Value)).ToList(),
+                all.Select(o => SeverityWeight(o.Severity)).ToList(), all.Select(o => o.Confidence.Value).ToList(),
                 all.Select(o => o.ChampionId).ToList(), all.Select(o => o.GamePhase).ToList());
         }).ToList();
 
@@ -80,13 +83,11 @@ public sealed class PatternEngine : IPatternEngine
             var perMatchOccurrences = ordered.Select(m => m.Strengths.Where(s => s.Category == category).ToList()).ToList();
             var all = perMatchOccurrences.SelectMany(o => o).ToList();
 
-            // Strengths carry no severity — weight every occurrence at full standing (1.0) so Impact
-            // here is purely the average confidence, the strength-side equivalent of "how sure was
-            // the classifier," mirroring the error side's (severity x confidence) shape minus the
-            // axis that doesn't apply.
+            // Strengths carry no severity, so there is no cost axis to average: their impact stays the
+            // average confidence, as it was before errors stopped folding confidence into impact.
+            var confidences = all.Select(o => o.Confidence.Value).ToList();
             return BuildPattern(
-                category, perMatchOccurrences.Select(o => o.Count).ToList(),
-                all.Select(o => (1.00m, o.Confidence.Value)).ToList(),
+                category, perMatchOccurrences.Select(o => o.Count).ToList(), confidences, confidences,
                 all.Select(o => o.ChampionId).ToList(), all.Select(o => o.GamePhase).ToList());
         }).ToList();
 
@@ -94,7 +95,7 @@ public sealed class PatternEngine : IPatternEngine
     }
 
     private static ComputedPattern BuildPattern(
-        string code, IReadOnlyList<int> perMatchCounts, IReadOnlyList<(decimal Weight, decimal Confidence)> weighted,
+        string code, IReadOnlyList<int> perMatchCounts, IReadOnlyList<decimal> impactWeights, IReadOnlyList<decimal> confidences,
         IReadOnlyList<int?> championIds, IReadOnlyList<string?> gamePhases)
     {
         var occurrences = perMatchCounts.Sum();
@@ -105,7 +106,8 @@ public sealed class PatternEngine : IPatternEngine
         var slope = LinearRegressionSlope(perMatchCounts);
         var trend = ClassifyTrend(slope);
 
-        var impact = weighted.Count == 0 ? 0m : Math.Round(weighted.Average(w => w.Weight * w.Confidence), 3);
+        var impact = impactWeights.Count == 0 ? 0m : Math.Round(impactWeights.Average(), 3);
+        var confidence = confidences.Count == 0 ? 0m : Math.Round(confidences.Average(), 3);
         var impactLabel = ImpactLabel(impact);
 
         var championBreakdown = championIds.Any(c => c is not null)
@@ -128,6 +130,7 @@ public sealed class PatternEngine : IPatternEngine
             Slope = slope,
             Trend = trend,
             Impact = impact,
+            Confidence = confidence,
             ImpactLabel = impactLabel,
             ChampionBreakdown = championBreakdown,
             GamePhaseBreakdownPercent = gamePhaseBreakdown,

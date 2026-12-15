@@ -129,6 +129,37 @@ public sealed class PatternEngineTests
         Assert.Equal(1, gank.GamesAffected); // both occurrences are in the same match
     }
 
+    /// <summary>
+    /// An inferred gank (detection confidence 0.55) costs as much as one anchored by a kill: impact must
+    /// not shrink with confidence, or the same mistake would weigh less depending on how it ended.
+    /// </summary>
+    [Fact]
+    public void ComputeErrorPatterns_SameSeverityAtDifferentConfidence_HasTheSameImpact()
+    {
+        var anchored = (PatternListResult)_engine.ComputeErrorPatterns(
+            Enumerable.Range(0, 10).Select(i => Match(Day0.AddDays(i), (ErrorTaxonomyCode.GankError, "High", 0.95m))).ToList());
+        var inferred = (PatternListResult)_engine.ComputeErrorPatterns(
+            Enumerable.Range(0, 10).Select(i => Match(Day0.AddDays(i), (ErrorTaxonomyCode.GankError, "High", 0.30m))).ToList());
+
+        Assert.Equal(anchored.Patterns[0].Impact, inferred.Patterns[0].Impact);
+        Assert.Equal(1.000m, inferred.Patterns[0].Impact);
+        Assert.Equal(0.95m, anchored.Patterns[0].Confidence);
+        Assert.Equal(0.30m, inferred.Patterns[0].Confidence);
+    }
+
+    [Fact]
+    public void ComputeErrorPatterns_Impact_IsTheAverageSeverityWeight_AndConfidenceTheAverageConfidence()
+    {
+        var matches = Enumerable.Range(0, 10)
+            .Select(i => Match(Day0.AddDays(i), (ErrorTaxonomyCode.GankError, i < 5 ? "High" : "Low", i < 5 ? 0.80m : 0.40m)))
+            .ToList();
+
+        var gank = Assert.Single(((PatternListResult)_engine.ComputeErrorPatterns(matches)).Patterns);
+
+        Assert.Equal(Math.Round((PatternEngine.HighSeverityWeight + PatternEngine.LowSeverityWeight) / 2, 3), gank.Impact);
+        Assert.Equal(0.600m, gank.Confidence);
+    }
+
     [Fact]
     public void ComputeErrorPatterns_CalledTwiceOnSameData_ProducesIdenticalOutput()
     {

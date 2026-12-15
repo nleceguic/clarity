@@ -46,7 +46,7 @@ public sealed record PlayerProfileSummary(
 /// <summary>Spec §16/§17: a cross-match error pattern, with its root cause/prevention rule when one has been determined.</summary>
 public sealed record PatternContextItem(
     Guid Id, string TaxonomyCode, int Occurrences, int GamesAffected, int GamesSampled,
-    string Trend, decimal Impact, string? RootCauseDescription, string? PreventionRuleDescription);
+    string Trend, decimal Impact, string? RootCauseDescription, string? PreventionRuleDescription, decimal? Confidence = null);
 
 /// <summary>
 /// One real, persisted <see cref="Clarity.Domain.Entities.Strength"/> record from a recent match —

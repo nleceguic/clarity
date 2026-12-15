@@ -24,6 +24,9 @@ public sealed record ComputedPattern
     public required PatternTrend Trend { get; init; }
     public required decimal Impact { get; init; }
     public required string ImpactLabel { get; init; }
+
+    /// <summary>Average confidence of the occurrences behind this pattern, reported next to <see cref="Impact"/>.</summary>
+    public required decimal Confidence { get; init; }
     public IReadOnlyDictionary<int, int>? ChampionBreakdown { get; init; }
     public IReadOnlyDictionary<string, decimal>? GamePhaseBreakdownPercent { get; init; }
 }

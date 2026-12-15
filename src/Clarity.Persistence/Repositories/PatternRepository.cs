@@ -70,6 +70,7 @@ public sealed class PatternRepository(ClarityDbContext dbContext) : IPatternRepo
             existing.GamesSampled = pattern.GamesSampled;
             existing.Trend = pattern.Trend;
             existing.Impact = pattern.Impact;
+            existing.Confidence = pattern.Confidence;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);

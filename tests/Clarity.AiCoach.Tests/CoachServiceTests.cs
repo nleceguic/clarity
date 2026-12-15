@@ -42,6 +42,32 @@ public sealed class CoachServiceTests
     }
 
     [Fact]
+    public async Task AskAsync_PatternLine_PairsImpactWithItsConfidence()
+    {
+        var anthropicClient = new QueueingAnthropicClient(new AnthropicResult.Success($"Your ganks are trending up [cite:{PatternId}]."));
+        var context = SingleModelContext() with
+        {
+            Patterns = [new PatternContextItem(PatternId, "GankError", 19, 14, 20, "Increasing", 0.75m, null, null, Confidence: 0.62m)],
+        };
+        var service = new CoachService(new StubCoachContextBuilder(context), anthropicClient, new InMemoryAiCoachInteractionRepository());
+
+        await service.AskAsync(PlayerId, "What am I doing repeatedly?", null);
+
+        Assert.Contains("impact=0.75 confidence=0.62", Assert.Single(anthropicClient.UserMessagesReceived));
+    }
+
+    [Fact]
+    public async Task AskAsync_PatternWithoutStoredConfidence_SaysUnknownInsteadOfInventingOne()
+    {
+        var anthropicClient = new QueueingAnthropicClient(new AnthropicResult.Success($"Your ganks are trending up [cite:{PatternId}]."));
+        var service = BuildService(anthropicClient);
+
+        await service.AskAsync(PlayerId, "What am I doing repeatedly?", null);
+
+        Assert.Contains("impact=0.75 confidence=unknown", Assert.Single(anthropicClient.UserMessagesReceived));
+    }
+
+    [Fact]
     public async Task AskAsync_FirstAttemptUncited_RetriesWithStrictPromptAndSucceeds()
     {
         var anthropicClient = new QueueingAnthropicClient(

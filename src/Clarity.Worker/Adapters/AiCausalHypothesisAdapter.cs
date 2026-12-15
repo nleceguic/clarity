@@ -134,6 +134,7 @@ public sealed class AiCausalHypothesisAdapter(IAnthropicClient anthropicClient) 
             - gamesSampled: {pattern.GamesSampled}
             - trend: {pattern.Trend}
             - impact: {pattern.Impact:0.00}
+            - confidence: {(pattern.Confidence is { } confidence ? confidence.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "unknown")}
             - additional evidence ratios: {ratios}
             """);
     }

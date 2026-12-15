@@ -38,7 +38,8 @@ export interface PatternResponse {
   gamesAffected: number;
   gamesSampled: number;
   trend: PatternTrend;
-  impact: number;
+  impact: number; // average severity weight, 0-1
+  confidence: number | null; // average confidence of the occurrences; null until the pattern is recomputed
   rootCause: RootCauseResponse | null;
   preventionRule: PreventionRuleResponse | null;
 }
@@ -59,6 +60,7 @@ export interface StrengthPatternResponse {
   gamesSampled: number;
   trend: PatternTrend;
   impact: number;
+  confidence: number;
 }
 
 export interface StrengthsResponse {
@@ -74,6 +76,7 @@ export interface PatternSnapshotResponse {
   taxonomyCode: string;
   trend: PatternTrend;
   impact: number;
+  confidence: number | null;
   occurrences: number;
 }
 

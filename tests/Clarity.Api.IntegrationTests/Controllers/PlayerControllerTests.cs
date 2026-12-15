@@ -102,6 +102,29 @@ public sealed class PlayerControllerTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task GetPatterns_UpsertedPattern_ReturnsItsImpactWithItsConfidence()
+    {
+        var player = new Player { Id = Guid.CreateVersion7(), DisplayName = "Player With Pattern", Email = $"player-controller-test-pattern-{Guid.NewGuid()}@test.clarity.dev", PasswordHash = "test-hash", CreatedAtUtc = DateTimeOffset.UtcNow };
+        var profile = new PlayerProfile { Id = Guid.CreateVersion7(), PlayerId = player.Id, LastUpdatedAtUtc = DateTimeOffset.UtcNow };
+        await using (var seedContext = fixture.CreateDbContext())
+        {
+            seedContext.Players.Add(player);
+            seedContext.PlayerProfiles.Add(profile);
+            await seedContext.SaveChangesAsync();
+            var repository = new PatternRepository(seedContext);
+            await repository.UpsertAsync(new Pattern { Id = Guid.CreateVersion7(), PlayerProfileId = profile.Id, TaxonomyCode = Domain.Enums.ErrorTaxonomyCode.GankError, Impact = 0.660m });
+            await repository.UpsertAsync(new Pattern { Id = Guid.CreateVersion7(), PlayerProfileId = profile.Id, TaxonomyCode = Domain.Enums.ErrorTaxonomyCode.GankError, Impact = 1.000m, Confidence = 0.550m });
+        }
+
+        await using var dbContext = fixture.CreateDbContext();
+        var result = await BuildController(dbContext, player.Id).GetPatterns(CancellationToken.None);
+
+        var response = Assert.IsType<PatternsResponse>(Assert.IsType<OkObjectResult>(result).Value);
+        var pattern = Assert.Single(response.Patterns!);
+        Assert.Equal((1.000m, 0.550m), (pattern.Impact, pattern.Confidence));
+    }
+
+    [Fact]
     public async Task GetStrengths_NoStrengthRecordsYet_ReturnsInsufficientDataShape()
     {
         await using var seedContext = fixture.CreateDbContext();
