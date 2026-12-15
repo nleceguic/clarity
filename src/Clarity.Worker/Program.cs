@@ -126,11 +126,16 @@ builder.Services.AddOpenTelemetry().WithMetrics(metrics => metrics
     .AddMeter("Clarity.Ingestion", "Clarity.Analysis")
     .AddPrometheusExporter());
 
+// Hangfire.PostgreSql polls the queue every 15 s by default, so a sync the user just requested could
+// sit in Queued that long. One cheap query every couple of seconds is worth the faster start.
+var queuePollInterval = TimeSpan.FromSeconds(builder.Configuration.GetValue("Hangfire:QueuePollIntervalSeconds", 2));
 builder.Services.AddHangfire(config => config
     .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
     .UseSimpleAssemblyNameTypeSerializer()
     .UseRecommendedSerializerSettings()
-    .UsePostgreSqlStorage(c => c.UseNpgsqlConnection(connectionString)));
+    .UsePostgreSqlStorage(
+        c => c.UseNpgsqlConnection(connectionString),
+        new PostgreSqlStorageOptions { QueuePollInterval = queuePollInterval }));
 builder.Services.AddHangfireServer();
 
 var app = builder.Build();
