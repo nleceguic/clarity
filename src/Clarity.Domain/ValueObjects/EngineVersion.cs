@@ -1,6 +1,6 @@
 ﻿namespace Clarity.Domain.ValueObjects;
 
-public readonly record struct EngineVersion
+public readonly record struct EngineVersion : IComparable<EngineVersion>
 {
     public int Major { get; }
     public int Minor { get; }
@@ -21,4 +21,17 @@ public readonly record struct EngineVersion
     }
 
     public override string ToString() => $"{Major}.{Minor}.{Patch}";
+
+    public int CompareTo(EngineVersion other) =>
+        Major != other.Major ? Major.CompareTo(other.Major)
+        : Minor != other.Minor ? Minor.CompareTo(other.Minor)
+        : Patch.CompareTo(other.Patch);
+
+    public static bool operator <(EngineVersion left, EngineVersion right) => left.CompareTo(right) < 0;
+
+    public static bool operator >(EngineVersion left, EngineVersion right) => left.CompareTo(right) > 0;
+
+    public static bool operator <=(EngineVersion left, EngineVersion right) => left.CompareTo(right) <= 0;
+
+    public static bool operator >=(EngineVersion left, EngineVersion right) => left.CompareTo(right) >= 0;
 }

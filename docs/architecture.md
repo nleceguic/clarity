@@ -142,6 +142,17 @@ gap carried since Phase 8), so in a completely fresh deployment with no fixture 
 are documented no-ops that activate automatically once participants are ingested upstream, not a bug
 requiring investigation.
 
+**Engine versions and reanalysis.** Analysis rows are immutable and every row carries the engine
+version that wrote it (Spec §11). `analysis.participant_analyses` records which pair of versions
+(decision detector, knowledge engine) analyzed each participant, and a match is pending while any of
+its participants has no record for the Worker's current pair (`CurrentAnalysisVersions`). Bumping
+`DecisionPointDetector.CurrentEngineVersion` or `PlayerKnowledgeEngine.CurrentEngineVersion` therefore
+makes every analyzed match pending again: the hourly job, or the player's next sync, reanalyzes it and
+stores the new version's rows next to the old ones. Reads (decisions, knowledge snapshots, patterns,
+strengths, profile, coach context) serve only each participant's most recent version; versions are
+compared numerically, so `1.10.0` is newer than `1.2.0`. Expect the first hourly job after such a
+deploy to take as long as analyzing every stored match once.
+
 **Duo-queue coordination analysis** is explicitly out of MVP scope (`PLAN-DUO-001`, Spec §28b —
 post-MVP roadmap). `GET /api/v1/duo/{duoId}/insights` exists as a stable route returning
 `501 Not Implemented` so the API contract doesn't change later; no analysis logic sits behind it, and

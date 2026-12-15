@@ -77,7 +77,7 @@ public sealed class RecurringIngestionSchedulerTests(PostgresFixture fixture)
     private async Task<List<Guid>> PendingAsync()
     {
         await using var db = fixture.CreateDbContext();
-        return await new MatchRepository(db).GetIdsWithUnanalyzedParticipantsAsync();
+        return await new MatchRepository(db).GetIdsWithUnanalyzedParticipantsAsync(Clarity.Worker.Analysis.CurrentAnalysisVersions.Value);
     }
 
     [Fact]

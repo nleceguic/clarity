@@ -22,6 +22,7 @@ public sealed class ClarityDbContext(DbContextOptions<ClarityDbContext> options)
 
     public DbSet<PlayerKnowledgeState> PlayerKnowledgeStates => Set<PlayerKnowledgeState>();
     public DbSet<DecisionPoint> DecisionPoints => Set<DecisionPoint>();
+    public DbSet<ParticipantAnalysis> ParticipantAnalyses => Set<ParticipantAnalysis>();
     public DbSet<Insight> Insights => Set<Insight>();
     public DbSet<Entities.ReconstructedTimeline> ReconstructedTimelines => Set<Entities.ReconstructedTimeline>();
 

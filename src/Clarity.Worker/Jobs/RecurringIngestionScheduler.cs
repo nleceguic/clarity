@@ -44,14 +44,15 @@ public sealed class RecurringIngestionScheduler(
     }
 
     /// <summary>
-    /// Analyzes every stored match that still has a participant without analysis rows: what this batch
-    /// just ingested or linked, and anything an earlier batch or analysis run left behind.
+    /// Analyzes every stored match that still has a participant not analyzed with the current engine
+    /// versions: what this batch just ingested or linked, anything an earlier batch or analysis run left
+    /// behind, and every match after an engine version change.
     /// Best-effort per match. Participants that already have analysis rows are left untouched by the
     /// pipeline, so re-analyzing a match only covers the missing ones.
     /// </summary>
     public async Task<int> AnalyzePendingMatchesAsync(CancellationToken cancellationToken = default)
     {
-        var matchIds = await matchRepository.GetIdsWithUnanalyzedParticipantsAsync(cancellationToken);
+        var matchIds = await matchRepository.GetIdsWithUnanalyzedParticipantsAsync(CurrentAnalysisVersions.Value, cancellationToken);
         var analyzed = 0;
 
         foreach (var matchId in matchIds)

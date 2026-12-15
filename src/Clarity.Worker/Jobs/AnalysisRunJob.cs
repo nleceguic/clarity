@@ -93,7 +93,7 @@ public sealed class AnalysisRunJob(
         }
 
         await progress.EnterAsync(AnalysisRunStatus.Analyzing, AnalysisRunStep.AnalyzingMatches, cancellationToken);
-        var pending = await matchRepository.GetPendingAnalysisForAccountsAsync(accountIds, cancellationToken);
+        var pending = await matchRepository.GetPendingAnalysisForAccountsAsync(accountIds, CurrentAnalysisVersions.Value, cancellationToken);
         await progress.SetMatchesToAnalyzeAsync(pending.Count, cancellationToken);
 
         foreach (var match in pending)

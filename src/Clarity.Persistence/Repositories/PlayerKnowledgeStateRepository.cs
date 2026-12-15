@@ -1,4 +1,5 @@
 ﻿using Clarity.Domain.Entities;
+using Clarity.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 
 namespace Clarity.Persistence.Repositories;
@@ -8,10 +9,15 @@ public sealed record DecisionKnowledgeGap(Guid ParticipantId, Guid MatchId, stri
 
 public interface IPlayerKnowledgeStateRepository
 {
+    /// <summary>The participant's rows from its most recent knowledge engine version.</summary>
     Task<List<PlayerKnowledgeState>> GetByParticipantAsync(Guid participantId, CancellationToken cancellationToken = default);
-    Task<bool> AnyForParticipantAsync(Guid participantId, CancellationToken cancellationToken = default);
+    Task<bool> AnyForParticipantAsync(Guid participantId, EngineVersion engineVersion, CancellationToken cancellationToken = default);
 
-    /// <summary>Rows for one participant at exactly the given timestamps (e.g. its decision points'), served by <c>ix_pks_participant_time</c>.</summary>
+    /// <summary>
+    /// Rows for one participant at exactly the given timestamps (e.g. its decision points'), served by
+    /// <c>ix_pks_participant_time</c>. When several engine versions wrote the same timestamp, only the most
+    /// recent one's rows are returned.
+    /// </summary>
     Task<List<PlayerKnowledgeState>> GetByParticipantAtTimestampsAsync(
         Guid participantId, IReadOnlyCollection<int> timestampsMs, CancellationToken cancellationToken = default);
     /// <summary>Decision point timestamps that have no knowledge row for their participant (e.g. matches analyzed before decision timestamps were persisted).</summary>
@@ -23,14 +29,24 @@ public interface IPlayerKnowledgeStateRepository
 
 public sealed class PlayerKnowledgeStateRepository(ClarityDbContext dbContext) : IPlayerKnowledgeStateRepository
 {
-    public Task<List<PlayerKnowledgeState>> GetByParticipantAsync(Guid participantId, CancellationToken cancellationToken = default) =>
-        dbContext.PlayerKnowledgeStates
+    public async Task<List<PlayerKnowledgeState>> GetByParticipantAsync(Guid participantId, CancellationToken cancellationToken = default) =>
+        LatestVersionOnly(await dbContext.PlayerKnowledgeStates
             .Where(s => s.ParticipantId == participantId)
             .OrderBy(s => s.TimestampMs)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken));
 
-    public Task<bool> AnyForParticipantAsync(Guid participantId, CancellationToken cancellationToken = default) =>
-        dbContext.PlayerKnowledgeStates.AnyAsync(s => s.ParticipantId == participantId, cancellationToken);
+    public Task<bool> AnyForParticipantAsync(Guid participantId, EngineVersion engineVersion, CancellationToken cancellationToken = default) =>
+        dbContext.PlayerKnowledgeStates.AnyAsync(s => s.ParticipantId == participantId && s.EngineVersion == engineVersion, cancellationToken);
+
+    /// <summary>Per timestamp, keeps the rows of the highest engine version that wrote that timestamp.</summary>
+    private static List<PlayerKnowledgeState> LatestVersionOnly(List<PlayerKnowledgeState> rows) =>
+        rows.GroupBy(r => r.TimestampMs)
+            .SelectMany(g =>
+            {
+                var latest = g.Max(r => r.EngineVersion);
+                return g.Where(r => r.EngineVersion == latest);
+            })
+            .ToList();
 
     public async Task<List<PlayerKnowledgeState>> GetByParticipantAtTimestampsAsync(
         Guid participantId, IReadOnlyCollection<int> timestampsMs, CancellationToken cancellationToken = default)
@@ -41,10 +57,10 @@ public sealed class PlayerKnowledgeStateRepository(ClarityDbContext dbContext) :
         }
 
         var timestamps = timestampsMs.Distinct().ToList();
-        return await dbContext.PlayerKnowledgeStates
+        return LatestVersionOnly(await dbContext.PlayerKnowledgeStates
             .Where(s => s.ParticipantId == participantId && timestamps.Contains(s.TimestampMs))
             .OrderBy(s => s.TimestampMs)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken));
     }
 
     public Task<List<DecisionKnowledgeGap>> GetDecisionTimestampsWithoutKnowledgeAsync(CancellationToken cancellationToken = default) =>

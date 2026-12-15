@@ -151,7 +151,7 @@ public sealed class FakePendingMatchRepository : IMatchRepository
     public List<IReadOnlyCollection<Guid>> RequestedAccountIds { get; } = [];
 
     public Task<List<PendingAnalysisMatch>> GetPendingAnalysisForAccountsAsync(
-        IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken = default)
+        IReadOnlyCollection<Guid> accountIds, AnalysisEngineVersions versions, CancellationToken cancellationToken = default)
     {
         RequestedAccountIds.Add(accountIds);
         return Task.FromResult(Pending.ToList());
@@ -160,7 +160,7 @@ public sealed class FakePendingMatchRepository : IMatchRepository
     public Task<Match?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<Match?> GetByRiotMatchIdAsync(string riotMatchId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<HashSet<string>> GetExistingRiotMatchIdsAsync(IEnumerable<string> riotMatchIds, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-    public Task<List<Guid>> GetIdsWithUnanalyzedParticipantsAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task<List<Guid>> GetIdsWithUnanalyzedParticipantsAsync(AnalysisEngineVersions versions, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<string?> GetRawMatchJsonAsync(Guid matchId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task<List<PlayerMatchRecord>> GetByPlayerIdAsync(Guid playerId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
     public Task AddAsync(Match match, string rawMatchJson, string rawTimelineJson, CancellationToken cancellationToken = default) => throw new NotSupportedException();

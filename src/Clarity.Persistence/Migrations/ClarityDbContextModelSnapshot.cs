@@ -808,6 +808,32 @@ namespace Clarity.Persistence.Migrations
                     b.ToTable("participants", "ingestion");
                 });
 
+            modelBuilder.Entity("Clarity.Domain.Entities.ParticipantAnalysis", b =>
+                {
+                    b.Property<Guid>("ParticipantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("participant_id");
+
+                    b.Property<string>("DecisionEngineVersion")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("decision_engine_version");
+
+                    b.Property<string>("KnowledgeEngineVersion")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("knowledge_engine_version");
+
+                    b.Property<DateTimeOffset>("AnalyzedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("analyzed_at_utc");
+
+                    b.HasKey("ParticipantId", "DecisionEngineVersion", "KnowledgeEngineVersion")
+                        .HasName("pk_participant_analyses");
+
+                    b.ToTable("participant_analyses", "analysis");
+                });
+
             modelBuilder.Entity("Clarity.Domain.Entities.Pattern", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1473,6 +1499,16 @@ namespace Clarity.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_participants_matches_match_id");
+                });
+
+            modelBuilder.Entity("Clarity.Domain.Entities.ParticipantAnalysis", b =>
+                {
+                    b.HasOne("Clarity.Domain.Entities.Participant", null)
+                        .WithMany()
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_participant_analyses_participants_participant_id");
                 });
 
             modelBuilder.Entity("Clarity.Domain.Entities.Pattern", b =>
