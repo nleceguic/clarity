@@ -23,6 +23,10 @@ internal sealed class FakeMatchRepository : IMatchRepository
     public Task<List<Guid>> GetIdsWithUnanalyzedParticipantsAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(new List<Guid>());
 
+    public Task<List<PendingAnalysisMatch>> GetPendingAnalysisForAccountsAsync(
+        IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult(new List<PendingAnalysisMatch>());
+
     public Task<string?> GetRawMatchJsonAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         Task.FromResult(AddedMatches.Where(a => a.Match.Id == matchId).Select(a => (string?)a.RawMatchJson).SingleOrDefault());
 

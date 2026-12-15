@@ -12,6 +12,9 @@ namespace Clarity.Persistence.Repositories;
 public sealed record PlayerMatchRecord(
     Match Match, Guid ParticipantId, int ChampionId, string ChampionName, Role Role, bool Win);
 
+/// <summary>A stored match that still needs analysis for at least one participant.</summary>
+public sealed record PendingAnalysisMatch(Guid MatchId, string RiotMatchId);
+
 public interface IMatchRepository
 {
     Task<Match?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
@@ -24,6 +27,13 @@ public interface IMatchRepository
     /// was just linked to, and matches whose analysis failed earlier.
     /// </summary>
     Task<List<Guid>> GetIdsWithUnanalyzedParticipantsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The same pending-analysis condition as <see cref="GetIdsWithUnanalyzedParticipantsAsync"/>, restricted
+    /// to participants of the given accounts, oldest first.
+    /// </summary>
+    Task<List<PendingAnalysisMatch>> GetPendingAnalysisForAccountsAsync(
+        IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken = default);
 
     /// <summary>The match's stored raw Match-V5 JSON, or null if the match doesn't exist or has none.</summary>
     Task<string?> GetRawMatchJsonAsync(Guid matchId, CancellationToken cancellationToken = default);
@@ -67,6 +77,19 @@ public sealed class MatchRepository(ClarityDbContext dbContext) : IMatchReposito
                 !dbContext.PlayerKnowledgeStates.Any(k => k.ParticipantId == p.Id)))
             .OrderBy(m => m.GameStartUtc)
             .Select(m => m.Id)
+            .ToListAsync(cancellationToken);
+
+    public Task<List<PendingAnalysisMatch>> GetPendingAnalysisForAccountsAsync(
+        IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken = default) =>
+        dbContext.Matches
+            .Where(m => EF.Property<string?>(m, "RawMatchJson") != null && EF.Property<string?>(m, "RawTimelineJson") != null)
+            .Where(m => dbContext.Participants.Any(p =>
+                p.MatchId == m.Id &&
+                accountIds.Contains(p.AccountId) &&
+                !dbContext.DecisionPoints.Any(d => d.ParticipantId == p.Id) &&
+                !dbContext.PlayerKnowledgeStates.Any(k => k.ParticipantId == p.Id)))
+            .OrderBy(m => m.GameStartUtc)
+            .Select(m => new PendingAnalysisMatch(m.Id, m.RiotMatchId))
             .ToListAsync(cancellationToken);
 
     public Task<string?> GetRawMatchJsonAsync(Guid matchId, CancellationToken cancellationToken = default) =>

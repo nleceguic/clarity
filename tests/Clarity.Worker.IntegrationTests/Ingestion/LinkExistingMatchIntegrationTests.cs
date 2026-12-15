@@ -1,11 +1,7 @@
 ﻿using System.Net;
 using System.Text.Json;
-using Clarity.Analysis.Decisions;
-using Clarity.Analysis.Errors;
-using Clarity.Analysis.GameState;
-using Clarity.Analysis.Knowledge;
+using Clarity.Api.IntegrationTests;
 using Clarity.Api.IntegrationTests.Fakes;
-using Clarity.Api.Services;
 using Clarity.Domain.Entities;
 using Clarity.Ingestion.MatchIngestion;
 using Clarity.Ingestion.RateLimiting;
@@ -17,7 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
 
-namespace Clarity.Api.IntegrationTests.MatchIngestion;
+namespace Clarity.Worker.IntegrationTests.Ingestion;
 
 /// <summary>
 /// Two linked players in the same match: the first ingests and analyzes it; when the second ingests,
@@ -58,12 +54,7 @@ public sealed class LinkExistingMatchIntegrationTests(PostgresFixture fixture)
     private async Task AnalyzeAsync(Guid matchId)
     {
         await using var dbContext = fixture.CreateDbContext();
-        var runner = new MatchAnalysisRunner(
-            dbContext, new GameStateReconstructor(), new ReconstructedTimelineRepository(dbContext), new PlayerKnowledgeEngine(),
-            new ParticipantRepository(dbContext), new PlayerKnowledgeStateRepository(dbContext), new DecisionPointDetector(),
-            new DecisionScorer(), new DecisionQualityClassifier(), new ErrorClassifier(), new StrengthClassifier(),
-            new DecisionPointRepository(dbContext), NullLogger<MatchAnalysisRunner>.Instance);
-        Assert.True(await runner.AnalyzeAsync(matchId));
+        Assert.True(await WorkerTestServices.Orchestrator(dbContext).ReconstructAndPersistAsync(matchId));
     }
 
     private async Task<(int DecisionPoints, int KnowledgeStates)> CountAsync(Guid participantId)

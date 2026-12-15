@@ -1,31 +1,21 @@
-﻿using Clarity.Api.IntegrationTests.Fakes;
-using Clarity.Api.Services;
+﻿using Clarity.Api.IntegrationTests;
 using Clarity.Domain.Entities;
 using Clarity.Persistence.Repositories;
+using Clarity.Worker.Profile;
 using Xunit;
 
-namespace Clarity.Api.IntegrationTests.Services;
+namespace Clarity.Worker.IntegrationTests.Profile;
 
 /// <summary>
 /// Covers <see cref="PlayerProfileCalculator"/>'s guard clauses against a real Postgres schema. The
 /// full real-data path (raw match JSON → reconstructed timeline → decision points → PlayerProfile) is
-/// exercised in practice via <see cref="Controllers.AccountsControllerTests"/>'s ingest flow with a
-/// stub, and was verified end-to-end manually against real ingested match data — a from-scratch
-/// realistic <c>MatchDto</c>/timeline JSON fixture for this specific test is a disclosed gap, not an
-/// oversight (see PR notes).
+/// exercised by <see cref="Jobs.AnalysisRunJobIntegrationTests"/> over the decision fixture match.
 /// </summary>
 [Collection(PostgresCollection.Name)]
 public sealed class PlayerProfileCalculatorTests(PostgresFixture fixture)
 {
     private static IPlayerProfileCalculator BuildCalculator(Persistence.ClarityDbContext dbContext) =>
-        new PlayerProfileCalculator(
-            dbContext,
-            new MatchRepository(dbContext),
-            new ParticipantRepository(dbContext),
-            new ReconstructedTimelineRepository(dbContext),
-            new DecisionPointRepository(dbContext),
-            new PlayerProfileRepository(dbContext),
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<PlayerProfileCalculator>.Instance);
+        WorkerTestServices.ProfileCalculator(dbContext);
 
     [Fact]
     public async Task RecomputeAsync_PlayerHasNoMatches_ReturnsFalseAndCreatesNoProfile()

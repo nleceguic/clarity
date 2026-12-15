@@ -33,6 +33,12 @@ public interface IAnalysisPipelineOrchestrator
     /// every single match.
     /// </summary>
     Task RecomputePatternsForAllPlayersAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The same Pattern Engine, Root Cause and Prevention Rule step for one player, in the player's
+    /// preferred locale. A no-op when the player has no PlayerProfile yet or too few analyzed matches.
+    /// </summary>
+    Task RecomputePatternsForPlayerAsync(Guid playerId, CancellationToken cancellationToken = default);
 }
 
 public sealed class AnalysisPipelineOrchestrator(
@@ -322,7 +328,7 @@ public sealed class AnalysisPipelineOrchestrator(
         }
     }
 
-    private async Task RecomputePatternsForPlayerAsync(Guid playerId, CancellationToken cancellationToken)
+    public async Task RecomputePatternsForPlayerAsync(Guid playerId, CancellationToken cancellationToken = default)
     {
         var playerProfileId = await patternRepository.GetPlayerProfileIdAsync(playerId, cancellationToken);
         if (playerProfileId is null)

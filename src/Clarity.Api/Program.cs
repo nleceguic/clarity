@@ -4,23 +4,18 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 using Clarity.AiCoach;
 using Clarity.AiCoach.Anthropic;
-using Clarity.Analysis.Decisions;
-using Clarity.Analysis.Errors;
-using Clarity.Analysis.GameState;
-using Clarity.Analysis.Knowledge;
 using Clarity.Analysis.Patterns;
-using Clarity.Analysis.Prevention;
 using Clarity.Api.Auth;
 using Clarity.Api.HealthChecks;
 using Clarity.Api.Middleware;
 using Clarity.Api.Services;
 using Clarity.ChampionAdvisor;
 using Clarity.Ingestion.AccountLinking;
-using Clarity.Ingestion.MatchIngestion;
-using Clarity.Ingestion.RateLimiting;
 using Clarity.Ingestion.RiotApi;
 using Clarity.Persistence;
 using Clarity.Persistence.Repositories;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.RateLimiting;
@@ -161,20 +156,8 @@ builder.Services.AddRiotApiClient(options =>
     options.ContinentalRegion = builder.Configuration["RiotApi:ContinentalRegion"] ?? "europe";
 });
 
-builder.Services.AddTokenBucketLimiter(options =>
-{
-    options.AppShortWindowCapacity = builder.Configuration.GetValue("RateLimiter:AppShortWindowCapacity", options.AppShortWindowCapacity);
-    options.AppShortWindowRefillPerSecond = builder.Configuration.GetValue("RateLimiter:AppShortWindowRefillPerSecond", options.AppShortWindowRefillPerSecond);
-    options.AppLongWindowCapacity = builder.Configuration.GetValue("RateLimiter:AppLongWindowCapacity", options.AppLongWindowCapacity);
-    options.AppLongWindowRefillPerSecond = builder.Configuration.GetValue("RateLimiter:AppLongWindowRefillPerSecond", options.AppLongWindowRefillPerSecond);
-    options.MatchBucketCapacity = builder.Configuration.GetValue("RateLimiter:MatchBucketCapacity", options.MatchBucketCapacity);
-    options.MatchBucketRefillPerSecond = builder.Configuration.GetValue("RateLimiter:MatchBucketRefillPerSecond", options.MatchBucketRefillPerSecond);
-    options.MaxQueueDepth = builder.Configuration.GetValue("RateLimiter:MaxQueueDepth", options.MaxQueueDepth);
-});
-
 builder.Services.AddScoped<IAccountRepository, AccountRepository>();
 builder.Services.AddScoped<IAccountLinkingService, AccountLinkingService>();
-builder.Services.AddMatchIngestion();
 
 builder.Services.AddScoped<IMatchRepository, MatchRepository>();
 builder.Services.AddScoped<IParticipantRepository, ParticipantRepository>();
@@ -182,16 +165,7 @@ builder.Services.AddScoped<IReconstructedTimelineRepository, ReconstructedTimeli
 builder.Services.AddScoped<IDecisionPointRepository, DecisionPointRepository>();
 builder.Services.AddScoped<IInsightRepository, InsightRepository>();
 
-builder.Services.AddScoped<IGameStateReconstructor, GameStateReconstructor>();
-builder.Services.AddScoped<IPlayerKnowledgeEngine, PlayerKnowledgeEngine>();
 builder.Services.AddScoped<IPlayerKnowledgeStateRepository, PlayerKnowledgeStateRepository>();
-builder.Services.AddScoped<IDecisionPointDetector, DecisionPointDetector>();
-builder.Services.AddScoped<IDecisionScorer, DecisionScorer>();
-builder.Services.AddScoped<IDecisionQualityClassifier, DecisionQualityClassifier>();
-builder.Services.AddScoped<IErrorClassifier, ErrorClassifier>();
-builder.Services.AddScoped<IStrengthClassifier, StrengthClassifier>();
-builder.Services.AddScoped<IMatchAnalysisRunner, MatchAnalysisRunner>();
-builder.Services.AddScoped<IPlayerProfileCalculator, PlayerProfileCalculator>();
 
 builder.Services.AddScoped<IPlayerProfileRepository, PlayerProfileRepository>();
 builder.Services.AddScoped<IPatternRepository, PatternRepository>();
@@ -201,18 +175,23 @@ builder.Services.AddScoped<ITrainingGoalRepository, TrainingGoalRepository>();
 
 builder.Services.AddScoped<IChampionRecommendationRepository, ChampionRecommendationRepository>();
 builder.Services.AddScoped<IChampionProfileRepository, ChampionProfileRepository>();
-builder.Services.AddScoped<IChampionRecommendationCalculator, ChampionRecommendationCalculator>();
 
 builder.Services.AddScoped<IPatternEngine, PatternEngine>();
-// The API's own on-demand POST /analysis/run keeps the placeholder provider — Phase 15's real AI
-// fallback (AiCausalHypothesisAdapter) lives in Clarity.Worker, which the API deliberately does not
-// reference (a separate deployable); only the Worker's scheduled batch pipeline gets the real
-// fallback this phase. See IAiCausalHypothesisProvider's doc comment for the seam this satisfies.
-builder.Services.AddScoped<IAiCausalHypothesisProvider, DefaultUnavailableCausalHypothesisProvider>();
-builder.Services.AddScoped<IRootCauseEngine, RootCauseEngine>();
 
-builder.Services.AddSingleton<IAnalysisRunStore, InMemoryAnalysisRunStore>();
-builder.Services.AddScoped<IPlayerAnalysisRunner, PlayerAnalysisRunner>();
+// Sync and recompute runs execute in Clarity.Worker. The API only persists a run and enqueues it into
+// the Worker's Hangfire storage (same Postgres database, same serializer settings as the Worker); it
+// runs no Hangfire server. Built lazily so the API doesn't touch Hangfire's schema until the first run.
+builder.Services.AddSingleton<JobStorage>(_ => GlobalConfiguration.Configuration
+    .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+    .UseSimpleAssemblyNameTypeSerializer()
+    .UseRecommendedSerializerSettings()
+    .UsePostgreSqlStorage(c => c.UseNpgsqlConnection(connectionString))
+    .Entry);
+builder.Services.AddSingleton<IBackgroundJobClient>(sp => new BackgroundJobClient(sp.GetRequiredService<JobStorage>()));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IAnalysisRunRepository, AnalysisRunRepository>();
+builder.Services.AddScoped<IAnalysisRunScheduler, AnalysisRunScheduler>();
+
 
 builder.Services.AddScoped<IAiCoachInteractionRepository, AiCoachInteractionRepository>();
 builder.Services.AddAnthropicClient(options =>

@@ -10,9 +10,8 @@ namespace Clarity.Worker.Jobs;
 /// <summary>
 /// Hangfire calls <see cref="RunForAllLinkedAccountsAsync"/> on the configured recurring
 /// schedule: ingest for every linked account, analyze every match still pending analysis, then
-/// recompute patterns. <see cref="TriggerIngestionForAccountAsync"/> is the on-demand entry point Phase 14
-/// will call from POST /api/v1/accounts/{id}/ingest — not wired to any endpoint yet, exists so
-/// there's something to call.
+/// recompute patterns. On-demand syncs (POST /api/v1/accounts/{id}/ingest, account linking) don't
+/// come through here: they are <see cref="AnalysisRunJob"/> runs with persisted progress.
 /// </summary>
 public sealed class RecurringIngestionScheduler(
     ClarityDbContext dbContext, IMatchIngestionJob matchIngestionJob, IMatchRepository matchRepository,
@@ -46,7 +45,7 @@ public sealed class RecurringIngestionScheduler(
 
     /// <summary>
     /// Analyzes every stored match that still has a participant without analysis rows: what this batch
-    /// just ingested or linked, and anything an earlier run or the Api's on-demand analysis left behind.
+    /// just ingested or linked, and anything an earlier batch or analysis run left behind.
     /// Best-effort per match. Participants that already have analysis rows are left untouched by the
     /// pipeline, so re-analyzing a match only covers the missing ones.
     /// </summary>

@@ -1,4 +1,6 @@
-﻿namespace Clarity.Api.Localization;
+﻿using Clarity.Domain.Enums;
+
+namespace Clarity.Api.Localization;
 
 /// <summary>
 /// Every server-generated, user-facing sentence the API returns directly (never AI-generated prose —
@@ -59,4 +61,38 @@ public static class Messages
     public static string QuestionRequired(string locale) => locale == "es"
         ? "El campo question es obligatorio."
         : "question is required.";
+
+    public static string AnalysisRunNotFound(string locale, Guid id) => locale == "es"
+        ? $"No existe ningún análisis con id '{id}'."
+        : $"No analysis run found with id '{id}'.";
+
+    public static string NotYourAnalysisRun(string locale) => locale == "es"
+        ? "Este análisis pertenece a otro jugador."
+        : "This analysis run belongs to a different player.";
+
+    public static string AnalysisRunFailed(string locale, AnalysisRunErrorCode errorCode) => (errorCode, locale == "es") switch
+    {
+        (AnalysisRunErrorCode.RiotApiUnavailable, true) => "No pudimos obtener tus partidas de Riot. Inténtalo de nuevo en unos minutos.",
+        (AnalysisRunErrorCode.RiotApiUnavailable, false) => "We couldn't get your matches from Riot. Please try again in a few minutes.",
+        (AnalysisRunErrorCode.RiotDataUnreadable, true) => "Riot devolvió datos que no pudimos leer. Inténtalo de nuevo más tarde.",
+        (AnalysisRunErrorCode.RiotDataUnreadable, false) => "Riot returned data we couldn't read. Please try again later.",
+        (AnalysisRunErrorCode.AccountNotFound, true) => "La cuenta ya no está vinculada.",
+        (AnalysisRunErrorCode.AccountNotFound, false) => "This account is no longer linked.",
+        (AnalysisRunErrorCode.AllMatchesFailed, true) => "No pudimos procesar ninguna de tus partidas. Se reintentarán en la próxima sincronización.",
+        (AnalysisRunErrorCode.AllMatchesFailed, false) => "None of your matches could be processed. They will be retried on the next sync.",
+        (AnalysisRunErrorCode.Interrupted, true) => "Este análisis se interrumpió y se sustituyó por uno nuevo.",
+        (AnalysisRunErrorCode.Interrupted, false) => "This analysis was interrupted and replaced by a newer one.",
+        (_, true) => "Algo salió mal durante el análisis. Inténtalo de nuevo.",
+        (_, false) => "Something went wrong during the analysis. Please try again.",
+    };
+
+    public static string AnalysisRunPartiallyCompleted(string locale, int matchesFailed, int stepsFailed) => (locale == "es", matchesFailed, stepsFailed) switch
+    {
+        (true, > 0, 0) => $"{matchesFailed} partida(s) no se pudieron procesar; se reintentarán en la próxima sincronización.",
+        (false, > 0, 0) => $"{matchesFailed} match(es) couldn't be processed; they will be retried on the next sync.",
+        (true, 0, _) => "Tus partidas se analizaron, pero algunos resúmenes no se pudieron actualizar.",
+        (false, 0, _) => "Your matches were analyzed, but some summaries couldn't be updated.",
+        (true, _, _) => $"{matchesFailed} partida(s) no se pudieron procesar y algunos resúmenes no se actualizaron.",
+        (false, _, _) => $"{matchesFailed} match(es) couldn't be processed and some summaries weren't updated.",
+    };
 }

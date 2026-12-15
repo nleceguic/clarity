@@ -1,11 +1,7 @@
 ﻿using Clarity.AiCoach.Context;
 using Clarity.AiCoach.Guardrails;
-using Clarity.Analysis.Decisions;
-using Clarity.Analysis.Errors;
-using Clarity.Analysis.GameState;
-using Clarity.Analysis.Knowledge;
 using Clarity.Api.Controllers;
-using Clarity.Api.Services;
+using Clarity.Api.IntegrationTests;
 using Clarity.Contracts.Matches;
 using Clarity.Domain.Entities;
 using Clarity.Domain.Knowledge;
@@ -16,10 +12,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
-namespace Clarity.Api.IntegrationTests.Services;
+namespace Clarity.Worker.IntegrationTests.Analysis;
 
 /// <summary>
-/// Runs the real on-demand analysis pipeline over the Phase 9a decision fixture against Postgres, then
+/// Runs the Worker's real analysis pipeline over the Phase 9a decision fixture against Postgres, then
 /// reads the result back through the decisions endpoint and the AI Coach context builder: every decision
 /// point must carry the knowledge persisted at its exact timestamp, and those row ids must be citable.
 /// </summary>
@@ -32,21 +28,7 @@ public sealed class DecisionKnowledgeSnapshotTests(PostgresFixture fixture)
 
         await using (var analysisContext = fixture.CreateDbContext())
         {
-            var runner = new MatchAnalysisRunner(
-                analysisContext,
-                new GameStateReconstructor(),
-                new ReconstructedTimelineRepository(analysisContext),
-                new PlayerKnowledgeEngine(),
-                new ParticipantRepository(analysisContext),
-                new PlayerKnowledgeStateRepository(analysisContext),
-                new DecisionPointDetector(),
-                new DecisionScorer(),
-                new DecisionQualityClassifier(),
-                new ErrorClassifier(),
-                new StrengthClassifier(),
-                new DecisionPointRepository(analysisContext),
-                NullLogger<MatchAnalysisRunner>.Instance);
-            Assert.True(await runner.AnalyzeAsync(match.Id));
+            Assert.True(await WorkerTestServices.Orchestrator(analysisContext).ReconstructAndPersistAsync(match.Id));
         }
 
         return (player, match, participant);

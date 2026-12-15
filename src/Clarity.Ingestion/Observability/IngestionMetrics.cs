@@ -4,8 +4,9 @@ namespace Clarity.Ingestion.Observability;
 
 /// <summary>
 /// One instrumentation point shared by every caller of <c>MatchIngestionJob.IngestRecentMatchesAsync</c>
-/// — both the Worker's scheduled recurring job and the Api's on-demand <c>POST /accounts/{id}/ingest</c>
-/// endpoint funnel through that one method, so this single counter covers both.
+/// — both the Worker's scheduled recurring job and its <c>AnalysisRunJob</c> (the runs the Api queues for
+/// <c>POST /accounts/{id}/ingest</c> and account linking) funnel through that one method, so this single
+/// counter covers both.
 /// </summary>
 public static class IngestionMetrics
 {

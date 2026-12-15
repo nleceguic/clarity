@@ -6,8 +6,8 @@ using Clarity.Domain.Entities;
 namespace Clarity.Analysis.Knowledge;
 
 /// <summary>
-/// The persistence boundary of the Player Knowledge Engine, shared by the Api's on-demand runner and
-/// the Worker's pipeline so both store exactly the same rows.
+/// The persistence boundary of the Player Knowledge Engine, shared by the Worker's analysis pipeline
+/// and its knowledge backfill so both store exactly the same rows.
 /// </summary>
 public static class KnowledgeStateRows
 {

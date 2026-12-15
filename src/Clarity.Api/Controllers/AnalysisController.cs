@@ -1,4 +1,6 @@
-﻿using Clarity.Api.Services;
+﻿using Clarity.Api.Localization;
+using Clarity.Api.Services;
+using Clarity.Persistence.Repositories;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Clarity.Api.Controllers;
@@ -6,11 +8,16 @@ namespace Clarity.Api.Controllers;
 [ApiController]
 [Route("api/v1/analysis")]
 public sealed class AnalysisController(
-    IPlayerAnalysisRunner analysisRunner,
-    IPlayerProfileCalculator playerProfileCalculator,
-    IChampionRecommendationCalculator championRecommendationCalculator,
-    IAnalysisRunStore analysisRunStore) : ClarityControllerBase
+    IAnalysisRunScheduler analysisRunScheduler,
+    IAnalysisRunRepository analysisRunRepository) : ClarityControllerBase
 {
+    public static string RunLocation(Guid runId) => $"/api/v1/analysis/{runId}";
+
+    /// <summary>
+    /// Starts a Recompute run: no Riot calls, analyzes whatever is still pending for the caller's accounts
+    /// and recomputes their profile, patterns and champion recommendations. Returns 202 with the run, or
+    /// the caller's already active Recompute run.
+    /// </summary>
     [HttpPost("run")]
     public async Task<IActionResult> Run(CancellationToken cancellationToken)
     {
@@ -19,39 +26,29 @@ public sealed class AnalysisController(
             return Unauthenticated();
         }
 
-        var locale = GetLocale();
-
-        // Patterns are gated on an existing PlayerProfile row — recompute it first so a caller who
-        // has analyzed matches but no profile yet (e.g. never triggered ingest's own auto-recompute)
-        // isn't stuck on "no player profile exists yet" forever.
-        await playerProfileCalculator.RecomputeAsync(playerId, cancellationToken);
-
-        var response = await analysisRunner.RunAsync(playerId, locale, cancellationToken);
-        await championRecommendationCalculator.RecomputeAsync(playerId, locale, cancellationToken);
-        return Ok(response);
+        var start = await analysisRunScheduler.StartRecomputeAsync(playerId, cancellationToken);
+        return Accepted(RunLocation(start.Run.Id), AnalysisRunResponseMapper.ToResponse(start.Run, GetLocale()));
     }
 
     [HttpGet("{id:guid}")]
-    public IActionResult Get(Guid id)
+    public async Task<IActionResult> Get(Guid id, CancellationToken cancellationToken)
     {
         if (!TryGetCallerPlayerId(out var playerId))
         {
             return Unauthenticated();
         }
 
-        var record = analysisRunStore.Get(id);
-        if (record is null)
+        var run = await analysisRunRepository.GetByIdAsync(id, cancellationToken);
+        if (run is null)
         {
-            return Problem(statusCode: StatusCodes.Status404NotFound, title: "Analysis run not found",
-                detail: $"No analysis run found with id '{id}' (runs are tracked in-memory for this process's lifetime only — see AnalysisRunResponse's doc comment).");
+            return Problem(statusCode: StatusCodes.Status404NotFound, title: "Analysis run not found", detail: Messages.AnalysisRunNotFound(GetLocale(), id));
         }
 
-        if (record.PlayerId != playerId)
+        if (run.PlayerId != playerId)
         {
-            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Not your analysis run",
-                detail: "This analysis run belongs to a different player.");
+            return Problem(statusCode: StatusCodes.Status403Forbidden, title: "Not your analysis run", detail: Messages.NotYourAnalysisRun(GetLocale()));
         }
 
-        return Ok(record.Response);
+        return Ok(AnalysisRunResponseMapper.ToResponse(run, GetLocale()));
     }
 }

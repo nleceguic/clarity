@@ -1,12 +1,14 @@
 ﻿using System.Net;
 using Clarity.Api.Controllers;
 using Clarity.Api.IntegrationTests.Fakes;
+using Clarity.Api.Services;
 using Clarity.Contracts.Accounts;
 using Clarity.Contracts.Analysis;
 using Clarity.Domain.Entities;
+using Clarity.Domain.Enums;
 using Clarity.Ingestion.AccountLinking;
-using Clarity.Ingestion.MatchIngestion;
 using Clarity.Ingestion.RiotApi;
+using Clarity.Ingestion.Runs;
 using Clarity.Persistence.Repositories;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -22,9 +24,9 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     private static AccountsController BuildController(
         Func<HttpRequestMessage, HttpResponseMessage> riotResponder,
         Persistence.ClarityDbContext dbContext,
-        Guid callerPlayerId,
-        IMatchIngestionJob? matchIngestionJob = null,
-        Fakes.StubMatchAnalysisRunner? matchAnalysisRunner = null)
+        Guid? callerPlayerId,
+        RecordingBackgroundJobClient? jobs = null,
+        TimeProvider? timeProvider = null)
     {
         var httpClient = new HttpClient(new FixtureHttpMessageHandler(riotResponder));
         var riotClient = new RiotApiClient(
@@ -33,18 +35,18 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
 
         var accountRepository = new AccountRepository(dbContext);
         var service = new AccountLinkingService(riotClient, accountRepository);
-        var controller = new AccountsController(
-            service, accountRepository,
-            matchIngestionJob ?? new Fakes.StubMatchIngestionJob(new MatchIngestionResult(0, 0, 0, 0, 0, [], [], [])),
-            matchAnalysisRunner ?? new Fakes.StubMatchAnalysisRunner(),
-            new Fakes.StubPlayerProfileCalculator(),
-            new Fakes.StubPlayerAnalysisRunner(new AnalysisRunResponse(Guid.Empty, "Completed", true, null, 0, 0, 0, DateTimeOffset.UtcNow)),
-            new Fakes.StubChampionRecommendationCalculator(),
-            NullLogger<AccountsController>.Instance)
+        var scheduler = new AnalysisRunScheduler(
+            new AnalysisRunRepository(dbContext), jobs ?? new RecordingBackgroundJobClient(), timeProvider ?? TimeProvider.System,
+            NullLogger<AnalysisRunScheduler>.Instance);
+        var controller = new AccountsController(service, accountRepository, scheduler, NullLogger<AccountsController>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
         };
-        TestAuthentication.SetCallerPlayerId(controller.HttpContext, callerPlayerId);
+        if (callerPlayerId is { } id)
+        {
+            TestAuthentication.SetCallerPlayerId(controller.HttpContext, id);
+        }
+
         return controller;
     }
 
@@ -62,6 +64,26 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         dbContext.Players.Add(player);
         await dbContext.SaveChangesAsync();
         return player.Id;
+    }
+
+    private async Task<Guid> CreateAccountAsync(Guid playerId)
+    {
+        await using var dbContext = fixture.CreateDbContext();
+        var account = new Account
+        {
+            Id = Guid.CreateVersion7(),
+            PlayerId = playerId,
+            Puuid = UniquePuuid(),
+            RiotGameName = "Faded Sky",
+            RiotTagLine = "EUW",
+            Region = "euw1",
+            IsVerified = true,
+            LinkedAtUtc = DateTimeOffset.UtcNow,
+            SummonerLevel = 250,
+        };
+        dbContext.Accounts.Add(account);
+        await dbContext.SaveChangesAsync();
+        return account.Id;
     }
 
     /// <summary>
@@ -133,7 +155,8 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         var playerId = await CreatePlayerAsync();
         var puuid = UniquePuuid();
         await using var dbContext = fixture.CreateDbContext();
-        var controller = BuildController(RiotSuccessResponder(puuid), dbContext, playerId);
+        var jobs = new RecordingBackgroundJobClient();
+        var controller = BuildController(RiotSuccessResponder(puuid), dbContext, playerId, jobs);
 
         var result = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
 
@@ -143,6 +166,26 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
         Assert.Equal(250, response.SummonerLevel);
         Assert.NotNull(response.CurrentRank);
         Assert.Equal("GOLD", response.CurrentRank.Tier);
+
+        // Linking starts the same sync as POST /ingest.
+        Assert.NotNull(response.AnalysisRunId);
+        Assert.Equal([response.AnalysisRunId.Value], jobs.EnqueuedRunIds);
+        var run = await new AnalysisRunRepository(dbContext).GetByIdAsync(response.AnalysisRunId.Value);
+        Assert.Equal((AnalysisRunKind.Sync, response.AccountId, 20), (run!.Kind, run.AccountId, run.RequestedMatchCount));
+    }
+
+    [Fact]
+    public async Task Link_SyncCannotBeQueued_StillLinksTheAccount()
+    {
+        var playerId = await CreatePlayerAsync();
+        await using var dbContext = fixture.CreateDbContext();
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, new RecordingBackgroundJobClient { FailOnCreate = true });
+
+        var result = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
+
+        var response = Assert.IsType<LinkAccountResponse>(Assert.IsType<OkObjectResult>(result).Value);
+        Assert.Null(response.AnalysisRunId);
+        Assert.NotNull(await new AccountRepository(dbContext).GetByIdAsync(response.AccountId));
     }
 
     [Fact]
@@ -174,24 +217,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     public async Task Link_MissingPlayerIdHeader_ReturnsUnauthorized()
     {
         await using var dbContext = fixture.CreateDbContext();
-        var httpClient = new HttpClient(new FixtureHttpMessageHandler(RiotSuccessResponder(UniquePuuid())));
-        var riotClient = new RiotApiClient(
-            new SingleClientHttpClientFactory(httpClient),
-            Options.Create(new RiotApiOptions { ApiKey = "test-key", PlatformRegion = "euw1", ContinentalRegion = "europe" }));
-        var accountRepository = new AccountRepository(dbContext);
-        var service = new AccountLinkingService(riotClient, accountRepository);
-        var controller = new AccountsController(
-            service, accountRepository,
-            new Fakes.StubMatchIngestionJob(new MatchIngestionResult(0, 0, 0, 0, 0, [], [], [])),
-            new Fakes.StubMatchAnalysisRunner(),
-            new Fakes.StubPlayerProfileCalculator(),
-            new Fakes.StubPlayerAnalysisRunner(new AnalysisRunResponse(Guid.Empty, "Completed", true, null, 0, 0, 0, DateTimeOffset.UtcNow)),
-            new Fakes.StubChampionRecommendationCalculator(),
-            NullLogger<AccountsController>.Instance)
-        {
-            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() },
-        };
-        // Deliberately no TestAuthentication.SetCallerPlayerId call — no caller identity.
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, callerPlayerId: null);
 
         var result = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
 
@@ -212,42 +238,118 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     }
 
     [Fact]
-    public async Task Ingest_OwnAccount_ReturnsOkWithIngestionCounts()
+    public async Task Ingest_OwnAccount_Returns202WithLocationAndAQueuedRun()
     {
         var playerId = await CreatePlayerAsync();
+        var accountId = await CreateAccountAsync(playerId);
         await using var dbContext = fixture.CreateDbContext();
-        var stubJob = new Fakes.StubMatchIngestionJob(new MatchIngestionResult(10, 3, 7, 2, 1, [], [], []));
-        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, stubJob);
-
-        var linkResult = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
-        var accountId = Assert.IsType<LinkAccountResponse>(Assert.IsType<OkObjectResult>(linkResult).Value).AccountId;
+        var jobs = new RecordingBackgroundJobClient();
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, jobs);
 
         var result = await controller.Ingest(accountId, count: 15, CancellationToken.None);
 
-        var okResult = Assert.IsType<OkObjectResult>(result);
-        var response = Assert.IsType<IngestMatchesResponse>(okResult.Value);
-        Assert.Equal(3, response.NewMatchesIngested);
-        Assert.Equal(15, stubJob.LastCount);
-        Assert.Equal(accountId, stubJob.LastAccountId);
+        var accepted = Assert.IsType<AcceptedResult>(result);
+        var response = Assert.IsType<AnalysisRunResponse>(accepted.Value);
+        Assert.Equal($"/api/v1/analysis/{response.RunId}", accepted.Location);
+        Assert.Equal(("Sync", "Queued", accountId), (response.Kind, response.Status, response.AccountId));
+        Assert.Null(response.MatchesTotal);
+        Assert.Null(response.CurrentStep);
+        Assert.Equal([response.RunId], jobs.EnqueuedRunIds);
+        Assert.Equal(nameof(IAnalysisRunJob.ExecuteAsync), jobs.Jobs[0].Method.Name);
+        Assert.Equal(typeof(IAnalysisRunJob), jobs.Jobs[0].Type);
+
+        var run = await new AnalysisRunRepository(dbContext).GetByIdAsync(response.RunId);
+        Assert.Equal((playerId, 15, AnalysisRunStatus.Queued), (run!.PlayerId, run.RequestedMatchCount, run.Status));
     }
 
     [Fact]
-    public async Task Ingest_AnalyzesNewlyIngestedAndNewlyLinkedExistingMatches()
+    public async Task Ingest_SecondRequestWhileARunIsActive_ReturnsTheSameRunAndEnqueuesOnce()
+    {
+        var playerId = await CreatePlayerAsync();
+        var accountId = await CreateAccountAsync(playerId);
+        await using var dbContext = fixture.CreateDbContext();
+        var jobs = new RecordingBackgroundJobClient();
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, jobs);
+
+        var first = (AnalysisRunResponse)((AcceptedResult)await controller.Ingest(accountId, count: null, CancellationToken.None)).Value!;
+        var secondResult = Assert.IsType<AcceptedResult>(await controller.Ingest(accountId, count: null, CancellationToken.None));
+
+        var second = Assert.IsType<AnalysisRunResponse>(secondResult.Value);
+        Assert.Equal(first.RunId, second.RunId);
+        Assert.Equal($"/api/v1/analysis/{first.RunId}", secondResult.Location);
+        Assert.Single(jobs.Jobs);
+    }
+
+    [Fact]
+    public async Task Ingest_AfterLinking_ReturnsTheRunTheLinkStarted()
     {
         var playerId = await CreatePlayerAsync();
         await using var dbContext = fixture.CreateDbContext();
-        var newMatchId = Guid.CreateVersion7();
-        var linkedMatchId = Guid.CreateVersion7();
-        var stubJob = new Fakes.StubMatchIngestionJob(new MatchIngestionResult(2, 1, 1, 0, 0, [newMatchId], [linkedMatchId], []));
-        var analysisRunner = new Fakes.StubMatchAnalysisRunner();
-        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, stubJob, analysisRunner);
+        var jobs = new RecordingBackgroundJobClient();
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, jobs);
 
-        var linkResult = await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None);
-        var accountId = Assert.IsType<LinkAccountResponse>(Assert.IsType<OkObjectResult>(linkResult).Value).AccountId;
+        var link = (LinkAccountResponse)((OkObjectResult)await controller.Link(new LinkAccountRequest("Faded Sky", "EUW", "euw1"), CancellationToken.None)).Value!;
+        var ingest = (AnalysisRunResponse)((AcceptedResult)await controller.Ingest(link.AccountId, count: null, CancellationToken.None)).Value!;
 
-        await controller.Ingest(accountId, count: null, CancellationToken.None);
+        Assert.Equal(link.AnalysisRunId, ingest.RunId);
+        Assert.Single(jobs.Jobs);
+    }
 
-        Assert.Equal([newMatchId, linkedMatchId], analysisRunner.AnalyzedMatchIds);
+    [Fact]
+    public async Task Ingest_PreviousRunEnded_StartsANewRun()
+    {
+        var playerId = await CreatePlayerAsync();
+        var accountId = await CreateAccountAsync(playerId);
+        await using var dbContext = fixture.CreateDbContext();
+        var jobs = new RecordingBackgroundJobClient();
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, jobs);
+
+        var first = (AnalysisRunResponse)((AcceptedResult)await controller.Ingest(accountId, count: null, CancellationToken.None)).Value!;
+        var run = (await new AnalysisRunRepository(dbContext).GetByIdAsync(first.RunId))!;
+        run.Status = AnalysisRunStatus.Completed;
+        await new AnalysisRunRepository(dbContext).SaveProgressAsync(run);
+
+        var second = (AnalysisRunResponse)((AcceptedResult)await controller.Ingest(accountId, count: null, CancellationToken.None)).Value!;
+
+        Assert.NotEqual(first.RunId, second.RunId);
+        Assert.Equal(2, jobs.Jobs.Count);
+    }
+
+    [Fact]
+    public async Task Ingest_ActiveRunWithoutProgressFor30Minutes_IsMarkedInterruptedAndReplaced()
+    {
+        var playerId = await CreatePlayerAsync();
+        var accountId = await CreateAccountAsync(playerId);
+        await using var dbContext = fixture.CreateDbContext();
+        var clock = new ManualTimeProvider(DateTimeOffset.UtcNow);
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, timeProvider: clock);
+
+        var lost = (AnalysisRunResponse)((AcceptedResult)await controller.Ingest(accountId, count: null, CancellationToken.None)).Value!;
+        clock.Now += AnalysisRunScheduler.StaleAfter - TimeSpan.FromSeconds(1);
+        var stillActive = (AnalysisRunResponse)((AcceptedResult)await controller.Ingest(accountId, count: null, CancellationToken.None)).Value!;
+        clock.Now += TimeSpan.FromSeconds(2);
+        var replacement = (AnalysisRunResponse)((AcceptedResult)await controller.Ingest(accountId, count: null, CancellationToken.None)).Value!;
+
+        Assert.Equal(lost.RunId, stillActive.RunId);
+        Assert.NotEqual(lost.RunId, replacement.RunId);
+        var lostRun = await new AnalysisRunRepository(dbContext).GetByIdAsync(lost.RunId);
+        Assert.Equal((AnalysisRunStatus.Failed, AnalysisRunErrorCode.Interrupted), (lostRun!.Status, lostRun.ErrorCode));
+    }
+
+    [Fact]
+    public async Task Ingest_EnqueueFails_LeavesNoActiveRunBehind()
+    {
+        var playerId = await CreatePlayerAsync();
+        var accountId = await CreateAccountAsync(playerId);
+        await using var dbContext = fixture.CreateDbContext();
+        var jobs = new RecordingBackgroundJobClient { FailOnCreate = true };
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, playerId, jobs);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => controller.Ingest(accountId, count: null, CancellationToken.None));
+
+        Assert.Null(await new AnalysisRunRepository(dbContext).GetActiveForAccountAsync(accountId));
+        jobs.FailOnCreate = false;
+        Assert.IsType<AcceptedResult>(await controller.Ingest(accountId, count: null, CancellationToken.None));
     }
 
     [Fact]
@@ -287,8 +389,7 @@ public sealed class AccountsControllerTests(PostgresFixture fixture)
     public async Task Ingest_MissingPlayerIdHeader_ReturnsUnauthorized()
     {
         await using var dbContext = fixture.CreateDbContext();
-        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, Guid.CreateVersion7());
-        TestAuthentication.ClearCallerPlayerId(controller.HttpContext);
+        var controller = BuildController(RiotSuccessResponder(UniquePuuid()), dbContext, callerPlayerId: null);
 
         var result = await controller.Ingest(Guid.CreateVersion7(), count: null, CancellationToken.None);
 
