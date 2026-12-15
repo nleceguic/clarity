@@ -101,3 +101,39 @@ where engine_version = '1.0.0';
 - `PatternEngine` pondera el impacto por confianza, así que los ganks inferidos pesan menos que los
   que acaban en kill.
 - Los umbrales de B2 se fijaron con fixtures sintéticos. Medirlos contra partidas reales cuando las haya.
+
+## Sincronización asíncrona: seguimiento (B3)
+
+**Estado:** B3 está cerrado (PR #11). Estos puntos quedaron fuera de su alcance.
+
+### Migración en otros entornos
+
+`AddAnalysisRuns` solo está aplicada en el stack local de desarrollo. En cualquier otro entorno hay
+que aplicarla (`dotnet ef database update --project src/Clarity.Persistence`) **antes** de desplegar la
+api y el worker de B3: sin la tabla `analysis.analysis_runs`, el ingest, el link y `POST /analysis/run`
+fallan con `42P01`.
+
+### UI de progreso
+
+`AccountLinkForm` y `LinkedAccountBar` siguen llamando a `api.ingestAccount` y refrescan en cuanto
+vuelve el `202`, así que enseñan los datos antes de que termine la ejecución. Falta hacer polling con
+`api.getAnalysisRun(runId)` hasta un estado terminal (`Completed`, `PartiallyCompleted`, `Failed`),
+mostrar el progreso con los contadores y enseñar `errorSummary`. Tras el link, usar `analysisRunId` de
+la respuesta en vez de lanzar un segundo ingest. Los textos nuevos van en `lib/i18n/translations.ts`.
+
+### Mejoras pequeñas
+
+- **Arranque lento:** una ejecución puede pasar hasta ~15 s en `Queued`, por el intervalo de sondeo de
+  cola por defecto de Hangfire.PostgreSql. Se baja con `QueuePollInterval` en el `UsePostgreSqlStorage`
+  del Worker, a cambio de una consulta a Postgres más frecuente.
+- **Clave de Riot inválida:** un 401/403 de Riot acaba como `RiotApiUnavailable` ("inténtalo de nuevo en
+  unos minutos"). Un código propio dejaría ver que es un problema de configuración, no una caída.
+
+### Carreras conocidas
+
+- El job horario (`RecurringIngestionScheduler`) analiza fuera de este mecanismo y puede analizar la
+  misma partida a la vez que una ejecución. La comprobación de "participante ya analizado" no es
+  atómica, así que podría duplicar filas. Ya pasaba antes de B3 entre el endpoint síncrono y el job.
+- Dos sincronizaciones de dos cuentas del mismo jugador pueden recalcular su perfil y sus patrones a
+  la vez. Si chocan, el paso falla y la ejecución acaba `PartiallyCompleted`.
+- Las tres llamadas a Riot de la vinculación de cuentas no pasan por el `TokenBucketLimiter`.
