@@ -65,75 +65,47 @@ where not exists (
   where k.participant_id = d.participant_id and k.timestamp_ms = d.timestamp_ms);
 ```
 
-## Ganks sin kill en partidas ya analizadas (B2)
+## Seguimiento de B2
 
-**Estado:** pendiente, sin efecto hoy. No hay ningún entorno con partidas reales analizadas: `deploy.yml`
-nunca se ha ejecutado y la única partida local es la del seed de los E2E, sin JSON crudo.
+**Estado:** resuelto en la rama `feat/b2-followups`, salvo la medición de umbrales.
 
-### Qué es
+- Reanálisis por versión: hecho. Cambiar la versión de un motor deja pendientes todas las partidas
+  analizadas; el job horario o la siguiente sincronización las reanaliza y guarda las filas nuevas junto
+  a las viejas. Las lecturas sirven solo la versión más reciente.
+- `RegionClassifier`: la diagonal de mid es `MID_LANE` y las bases `BASE`. Cambian tres entradas de los
+  goldens (explicadas en el commit). La entrada de 10:00 de `decision-report-gank.golden.json` no
+  cambia: Lee Sin está justo en el borde del corredor de mid (|x − y| = 1500), es un caso frontera.
+- `CountergankDetector`: detecta también contraganks que acaban con la muerte del jungla o sin kills.
+- `PatternEngine`: el impacto ya no se pondera por confianza; la confianza va aparte.
 
-Desde B2 (PR #10), `GankDetector` también registra ganks que no acaban en una kill del jungla: cuando
-muere el jungla (`ObserverDeath`), cuando muere un laner aliado (`AllyDeath`) y cuando hay combate sin
-kill (`Presence`). `DecisionPointDetector` pasa a 1.1.0 y `GameStateReconstructor` a 1.1.0.
+### Pendiente
 
-Las partidas analizadas **antes** de B2 no tienen esos ganks. El pipeline no vuelve a detectar
-decisiones de un participante que ya las tiene (PR #7), sea cual sea su `engine_version`, así que no
-los añade. Hoy no existe ninguna forma de rellenarlos.
+- Medir los umbrales de B2 (y los de los contraganks nuevos) contra partidas reales cuando las haya.
 
-### Qué haría falta
+## Seguimiento de B3
 
-Si llega a haber partidas reales analizadas con 1.0.0, un reanálisis por versión: generar las
-decisiones de 1.1.0 como filas nuevas junto a las de 1.0.0 (Spec §11: una versión nueva del motor se
-guarda aparte, no sobrescribe) y que las lecturas usen la versión más reciente. Antes de construirlo,
-comprobar cuántas hay:
+**Estado:** resuelto en la rama `feat/b3-followups`, salvo las migraciones en otros entornos.
 
-```sql
-select count(distinct participant_id) from analysis.decision_points
-where engine_version = '1.0.0';
-```
+- UI de progreso, intervalo de sondeo de Hangfire (2 s), código propio para la clave de Riot rechazada,
+  locks consultivos contra las carreras y limitador en el linking: hechos.
 
-### Seguimiento fuera de B2
+### Migraciones en otros entornos
 
-- `CountergankDetector` tiene el mismo sesgo de resultado: solo detecta un contragank si hay una kill
-  de represalia.
-- `RegionClassifier` etiqueta la diagonal de mid como `RIVER`. Distorsiona el score true-state de
-  todo el motor (se ve en la entrada de 10:00 de `decision-report-gank.golden.json`).
-- `PatternEngine` pondera el impacto por confianza, así que los ganks inferidos pesan menos que los
-  que acaban en kill.
-- Los umbrales de B2 se fijaron con fixtures sintéticos. Medirlos contra partidas reales cuando las haya.
+Solo están aplicadas en el stack local de desarrollo. En cualquier otro entorno hay que aplicarlas
+(`dotnet ef database update --project src/Clarity.Persistence`) **antes** de desplegar la api y el worker:
 
-## Sincronización asíncrona: seguimiento (B3)
+- `AddAnalysisRuns` (B3): sin ella el ingest, el link y `POST /analysis/run` fallan con `42P01`.
+- `AddPatternConfidence` y `AddParticipantAnalyses` (seguimiento de B2): sin ellas fallan los patrones y
+  el análisis.
 
-**Estado:** B3 está cerrado (PR #11). Estos puntos quedaron fuera de su alcance.
+Las tres solo añaden columnas o tablas.
 
-### Migración en otros entornos
+### A tener en cuenta al desplegar
 
-`AddAnalysisRuns` solo está aplicada en el stack local de desarrollo. En cualquier otro entorno hay
-que aplicarla (`dotnet ef database update --project src/Clarity.Persistence`) **antes** de desplegar la
-api y el worker de B3: sin la tabla `analysis.analysis_runs`, el ingest, el link y `POST /analysis/run`
-fallan con `42P01`.
-
-### UI de progreso
-
-`AccountLinkForm` y `LinkedAccountBar` siguen llamando a `api.ingestAccount` y refrescan en cuanto
-vuelve el `202`, así que enseñan los datos antes de que termine la ejecución. Falta hacer polling con
-`api.getAnalysisRun(runId)` hasta un estado terminal (`Completed`, `PartiallyCompleted`, `Failed`),
-mostrar el progreso con los contadores y enseñar `errorSummary`. Tras el link, usar `analysisRunId` de
-la respuesta en vez de lanzar un segundo ingest. Los textos nuevos van en `lib/i18n/translations.ts`.
-
-### Mejoras pequeñas
-
-- **Arranque lento:** una ejecución puede pasar hasta ~15 s en `Queued`, por el intervalo de sondeo de
-  cola por defecto de Hangfire.PostgreSql. Se baja con `QueuePollInterval` en el `UsePostgreSqlStorage`
-  del Worker, a cambio de una consulta a Postgres más frecuente.
-- **Clave de Riot inválida:** un 401/403 de Riot acaba como `RiotApiUnavailable` ("inténtalo de nuevo en
-  unos minutos"). Un código propio dejaría ver que es un problema de configuración, no una caída.
-
-### Carreras conocidas
-
-- El job horario (`RecurringIngestionScheduler`) analiza fuera de este mecanismo y puede analizar la
-  misma partida a la vez que una ejecución. La comprobación de "participante ya analizado" no es
-  atómica, así que podría duplicar filas. Ya pasaba antes de B3 entre el endpoint síncrono y el job.
-- Dos sincronizaciones de dos cuentas del mismo jugador pueden recalcular su perfil y sus patrones a
-  la vez. Si chocan, el paso falla y la ejecución acaba `PartiallyCompleted`.
-- Las tres llamadas a Riot de la vinculación de cuentas no pasan por el `TokenBucketLimiter`.
+- El primer job horario tras desplegar `AddParticipantAnalyses` revisa una vez todas las partidas
+  guardadas (ningún participante tiene aún el registro de versiones). Con las versiones de motor nuevas
+  de B2 además las reanaliza.
+- El presupuesto de la clave de Riot se reparte entre worker (16/1 s y 90/120 s) y api (4/1 s y
+  10/120 s). Con una clave de producción hay que subir ambos con `RateLimiter:*`.
+- La UI de progreso pierde la ejecución si se recarga la página; pulsar "Sincronizar ahora" la recupera
+  (la api devuelve la ejecución activa).
