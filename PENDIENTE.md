@@ -64,3 +64,48 @@ where not exists (
   select 1 from analysis.player_knowledge_states k
   where k.participant_id = d.participant_id and k.timestamp_ms = d.timestamp_ms);
 ```
+
+## Seguimiento de B2
+
+**Estado:** resuelto en la rama `feat/b2-followups`, salvo la medición de umbrales.
+
+- Reanálisis por versión: hecho. Cambiar la versión de un motor deja pendientes todas las partidas
+  analizadas; el job horario o la siguiente sincronización las reanaliza y guarda las filas nuevas junto
+  a las viejas. Las lecturas sirven solo la versión más reciente.
+- `RegionClassifier`: la diagonal de mid es `MID_LANE` y las bases `BASE`. Cambian tres entradas de los
+  goldens (explicadas en el commit). La entrada de 10:00 de `decision-report-gank.golden.json` no
+  cambia: Lee Sin está justo en el borde del corredor de mid (|x − y| = 1500), es un caso frontera.
+- `CountergankDetector`: detecta también contraganks que acaban con la muerte del jungla o sin kills.
+- `PatternEngine`: el impacto ya no se pondera por confianza; la confianza va aparte.
+
+### Pendiente
+
+- Medir los umbrales de B2 (y los de los contraganks nuevos) contra partidas reales cuando las haya.
+
+## Seguimiento de B3
+
+**Estado:** resuelto en la rama `feat/b3-followups`, salvo las migraciones en otros entornos.
+
+- UI de progreso, intervalo de sondeo de Hangfire (2 s), código propio para la clave de Riot rechazada,
+  locks consultivos contra las carreras y limitador en el linking: hechos.
+
+### Migraciones en otros entornos
+
+Solo están aplicadas en el stack local de desarrollo. En cualquier otro entorno hay que aplicarlas
+(`dotnet ef database update --project src/Clarity.Persistence`) **antes** de desplegar la api y el worker:
+
+- `AddAnalysisRuns` (B3): sin ella el ingest, el link y `POST /analysis/run` fallan con `42P01`.
+- `AddPatternConfidence` y `AddParticipantAnalyses` (seguimiento de B2): sin ellas fallan los patrones y
+  el análisis.
+
+Las tres solo añaden columnas o tablas.
+
+### A tener en cuenta al desplegar
+
+- El primer job horario tras desplegar `AddParticipantAnalyses` revisa una vez todas las partidas
+  guardadas (ningún participante tiene aún el registro de versiones). Con las versiones de motor nuevas
+  de B2 además las reanaliza.
+- El presupuesto de la clave de Riot se reparte entre worker (16/1 s y 90/120 s) y api (4/1 s y
+  10/120 s). Con una clave de producción hay que subir ambos con `RateLimiter:*`.
+- La UI de progreso pierde la ejecución si se recarga la página; pulsar "Sincronizar ahora" la recupera
+  (la api devuelve la ejecución activa).
