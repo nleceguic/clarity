@@ -1,4 +1,4 @@
-import { getAccessToken, refreshAccessToken, clearTokens } from "@/lib/auth";
+import { AuthError, clearTokens, getAccessToken, loginUrl, refreshAccessToken } from "@/lib/auth";
 
 // ---- GET /api/v1/player/profile — Clarity.Contracts/Player/PlayerProfileResponse.cs ----
 export interface PlayerProfileResponse {
@@ -388,7 +388,12 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   let response = await doFetch(path, init, accessToken);
 
   if (response.status === 401) {
-    accessToken = await refreshAccessToken();
+    try {
+      accessToken = await refreshAccessToken();
+    } catch (error) {
+      if (error instanceof AuthError) throw new ApiError(503, `${init?.method ?? "GET"} ${path}: session refresh unavailable`);
+      throw error;
+    }
     if (accessToken) {
       response = await doFetch(path, init, accessToken);
     }
@@ -400,8 +405,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
       if (typeof window !== "undefined") {
         // Plain lib module, not a component — no useRouter() available here, and a hard
         // navigation is actually desired to clear all in-memory app state after auth failure.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign("/login");
+        window.location.assign(loginUrl(window.location.pathname + window.location.search));
       }
     }
     const body = await response.clone().json().catch(() => null);

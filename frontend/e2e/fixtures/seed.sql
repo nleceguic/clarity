@@ -34,8 +34,8 @@ VALUES ('66666666-6666-6666-6666-666666666666', '11111111-1111-1111-1111-1111111
 INSERT INTO ingestion."matches" ("id", "riot_match_id", "game_version", "game_start_utc", "duration_seconds", "queue_id")
 VALUES ('44444444-4444-4444-4444-444444444444', 'EUW1_E2E00000001', '14.16.1', now() - interval '2 hours', 1800, 420);
 
-INSERT INTO ingestion."participants" ("id", "account_id", "champion_id", "match_id", "puuid", "role", "team_id", "win")
-VALUES ('77777777-7777-7777-7777-777777777777', '66666666-6666-6666-6666-666666666666', 64, '44444444-4444-4444-4444-444444444444', 'e2e-puuid-001', 'Jungle', 100, false);
+INSERT INTO ingestion."participants" ("id", "account_id", "champion_id", "champion_name", "match_id", "puuid", "role", "team_id", "win")
+VALUES ('77777777-7777-7777-7777-777777777777', '66666666-6666-6666-6666-666666666666', 64, 'Lee Sin', '44444444-4444-4444-4444-444444444444', 'e2e-puuid-001', 'Jungle', 100, false);
 
 -- camelCase JSON, matching Clarity.Analysis.GameState.Json.GameStateJsonOptions (System.Text.Json,
 -- JsonNamingPolicy.CamelCase) — see NormalizedGameEvent subtypes for the exact per-type fields.

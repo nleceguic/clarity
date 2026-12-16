@@ -5,9 +5,12 @@ import useSWR from "swr";
 import { api } from "@/lib/api-client";
 import { TrainingGoalCard } from "@/components/training/TrainingGoalCard";
 import { RuleCard } from "@/components/training/RuleCard";
+import { SectionHeader } from "@/components/ui/SectionHeader";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 
-export default function TrainingPage() {
+// Interim content: the training page as it was before C1 (active goal and proposed rules), so
+// /training keeps working through its redirect. C6 replaces it with the patterns screen.
+export default function PatternsPage() {
   const { t } = useLocale();
   const training = useSWR("training-current", api.getTrainingCurrent);
   const patterns = useSWR("patterns", api.getPatterns);
@@ -50,7 +53,7 @@ export default function TrainingPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-navy">{t("training.title")}</h1>
+      <SectionHeader as="h1" title={t("patterns.title")} />
       <TrainingGoalCard goal={activeGoal} />
 
       {proposable.length > 0 && (

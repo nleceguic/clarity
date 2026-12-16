@@ -2,7 +2,8 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import * as auth from "@/lib/auth";
 
-vi.mock("@/lib/auth", () => ({
+vi.mock("@/lib/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth")>()),
   getAccessToken: vi.fn(),
   refreshAccessToken: vi.fn(),
   clearTokens: vi.fn(),
@@ -46,6 +47,15 @@ describe("apiFetch", () => {
       new ApiError(401, "GET /api/v1/matches failed with 401"),
     );
     expect(auth.clearTokens).toHaveBeenCalled();
+  });
+
+  it("keeps the session and throws a 503 ApiError when the refresh endpoint is unreachable", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response("", { status: 401 }));
+    vi.mocked(auth.refreshAccessToken).mockRejectedValueOnce(new auth.AuthError("unavailable", null));
+    vi.mocked(auth.clearTokens).mockClear();
+
+    await expect(apiFetch("/api/v1/matches")).rejects.toMatchObject({ status: 503 });
+    expect(auth.clearTokens).not.toHaveBeenCalled();
   });
 
   it("throws ApiError with the status code on a non-2xx, non-401 response", async () => {

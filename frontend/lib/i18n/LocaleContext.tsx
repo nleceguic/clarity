@@ -45,6 +45,10 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     setLocaleState(readStoredLocale());
   }, []);
 
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
     try {
