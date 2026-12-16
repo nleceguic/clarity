@@ -105,6 +105,13 @@ const en = {
   "champions.bucket.Avoid.label": "AVOID",
   "champions.bucket.Avoid.description": "Little overlap with your current style or performance profile — not recommended until that changes.",
 
+  "matches.title": "Matches",
+  "matches.loadError": "Could not load your matches right now.",
+  "matches.emptyTitle": "No matches analyzed yet",
+  "matches.emptyBody": "Link your Riot account and run a sync; your analyzed matches will show up here.",
+  "matches.emptyAction": "Link your account",
+  "matches.duration": "{minutes} min",
+
   "match.notFound": "Match not found, or you weren't a participant in it.",
   "match.loading": "Loading match report…",
   "match.decisionQualityBreakdown": "Decision quality breakdown",
@@ -232,6 +239,13 @@ const es: Record<TranslationKey, string> = {
   "champions.bucket.Challenge.description": "Varias dimensiones no encajan con tu forma de jugar actual — jugable, pero con curva de aprendizaje.",
   "champions.bucket.Avoid.label": "EVITAR",
   "champions.bucket.Avoid.description": "Poco solapamiento con tu estilo o rendimiento actual — no recomendado hasta que eso cambie.",
+
+  "matches.title": "Partidas",
+  "matches.loadError": "No se pudieron cargar tus partidas ahora mismo.",
+  "matches.emptyTitle": "Todavía no hay partidas analizadas",
+  "matches.emptyBody": "Vincula tu cuenta de Riot y lanza una sincronización; tus partidas analizadas aparecerán aquí.",
+  "matches.emptyAction": "Vincular tu cuenta",
+  "matches.duration": "{minutes} min",
 
   "match.notFound": "Partida no encontrada, o no participaste en ella.",
   "match.loading": "Cargando informe de la partida…",
