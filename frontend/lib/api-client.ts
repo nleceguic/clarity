@@ -95,6 +95,11 @@ export interface CreateTrainingGoalRequest {
 }
 
 // ---- GET /api/v1/matches, GET /api/v1/matches/{id} — Clarity.Contracts/Matches/MatchResponses.cs ----
+export interface QualityLevelCountResponse {
+  qualityLevel: DecisionQualityLevel;
+  count: number;
+}
+
 export interface MatchSummaryResponse {
   matchId: string;
   riotMatchId: string;
@@ -105,6 +110,9 @@ export interface MatchSummaryResponse {
   championName: string;
   role: string;
   win: boolean;
+  decisionCount: number | null; // null until the match is analyzed; 0 when analysis found no decisions
+  qualityDistribution: QualityLevelCountResponse[]; // only levels that occur, from Critical to Excellent
+  qualityConfidence: number | null; // mean over the counted decisions; null when there are none
 }
 
 export interface MatchDetailResponse {
