@@ -124,6 +124,10 @@ const en = {
   "matches.emptyBody": "Link your Riot account and run a sync; your analyzed matches will show up here.",
   "matches.emptyAction": "Link your account",
   "matches.duration": "{minutes} min",
+  "matches.notAnalyzed": "Not analyzed yet",
+  "matches.noDecisions": "No decisions detected",
+  "matches.decisionCountOne": "1 decision",
+  "matches.decisionCount": "{count} decisions",
 
   "match.notFound": "Match not found, or you weren't a participant in it.",
   "match.loading": "Loading match report…",
@@ -272,6 +276,10 @@ const es: Record<TranslationKey, string> = {
   "matches.emptyBody": "Vincula tu cuenta de Riot y lanza una sincronización; tus partidas analizadas aparecerán aquí.",
   "matches.emptyAction": "Vincular tu cuenta",
   "matches.duration": "{minutes} min",
+  "matches.notAnalyzed": "Sin analizar todavía",
+  "matches.noDecisions": "No se detectaron decisiones",
+  "matches.decisionCountOne": "1 decisión",
+  "matches.decisionCount": "{count} decisiones",
 
   "match.notFound": "Partida no encontrada, o no participaste en ella.",
   "match.loading": "Cargando informe de la partida…",

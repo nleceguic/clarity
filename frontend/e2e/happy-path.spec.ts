@@ -27,6 +27,10 @@ test("login with return URL → focus → matches → match report → patterns 
   const matchCard = page.getByRole("link", { name: /Lee Sin/ });
   await expect(matchCard).toContainText("Defeat");
   await expect(matchCard).toContainText("30 min");
+  await expect(matchCard).toContainText("2 decisions");
+  await expect(matchCard).toContainText("1 Good");
+  await expect(matchCard).toContainText("1 Bad");
+  await expect(matchCard).toContainText("High confidence · 78%");
   await matchCard.click();
 
   await expect(page).toHaveURL(new RegExp(`/matches/${SEEDED_MATCH_ID}$`));
