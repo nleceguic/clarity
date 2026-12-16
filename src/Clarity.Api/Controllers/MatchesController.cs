@@ -23,6 +23,7 @@ public sealed class MatchesController(
     IPlayerKnowledgeStateRepository knowledgeStateRepository) : ClarityControllerBase
 {
     [HttpGet]
+    [ProducesResponseType<IReadOnlyList<MatchSummaryResponse>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMatches(CancellationToken cancellationToken)
     {
         if (!TryGetCallerPlayerId(out var playerId))
@@ -31,14 +32,21 @@ public sealed class MatchesController(
         }
 
         var records = await matchRepository.GetByPlayerIdAsync(playerId, cancellationToken);
+        var qualityByParticipant = await decisionPointRepository.GetQualitySummariesAsync(
+            records.Select(r => r.ParticipantId).ToList(), cancellationToken);
         var response = records
-            .Select(r => new MatchSummaryResponse(
-                r.Match.Id, r.Match.RiotMatchId, r.Match.GameStartUtc, r.Match.DurationSeconds,
-                r.Match.QueueId, r.ChampionId, r.ChampionName, r.Role.ToString(), r.Win))
+            .Select(r => ToMatchSummaryResponse(r, qualityByParticipant.GetValueOrDefault(r.ParticipantId)))
             .ToList();
 
         return Ok(response);
     }
+
+    private static MatchSummaryResponse ToMatchSummaryResponse(PlayerMatchRecord record, DecisionQualitySummary? quality) =>
+        new(record.Match.Id, record.Match.RiotMatchId, record.Match.GameStartUtc, record.Match.DurationSeconds,
+            record.Match.QueueId, record.ChampionId, record.ChampionName, record.Role.ToString(), record.Win,
+            quality?.DecisionCount,
+            quality?.CountByLevel.OrderBy(c => c.Key).Select(c => new QualityLevelCountResponse(c.Key.ToString(), c.Value)).ToList() ?? [],
+            quality?.MeanConfidence is { } confidence ? Math.Round(confidence, 2) : null);
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetMatch(Guid id, CancellationToken cancellationToken)
