@@ -1,19 +1,157 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens (Spec §3). Dark is the default theme, built on the brand navy #0B1F3A.
+ * data-theme="light" switches the theme-dependent tokens for the element it is set on and
+ * everything inside it: <html> for the app, any subtree for side-by-side review (/dev/ui).
+ * Values live here only; lib/theme.ts names them for SVG/canvas use.
+ * Contrast ratios for every text/background pair are asserted in lib/tokens.test.ts.
+ */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces */
+  --ds-canvas: #071528;
+  --ds-raised: #0b1f3a;
+  --ds-overlay: #112a4c;
+  --ds-line: #1b355a;
+  --ds-line-strong: #2b4c78;
+
+  /* Text */
+  --ds-fg: #e8eef6;
+  --ds-fg-secondary: #a9b8cc;
+  --ds-fg-muted: #8193ab;
+
+  /* Accent: fill, text on the fill, accent-colored text, focus ring */
+  --ds-accent: #5b8fd6;
+  --ds-accent-hover: #7fa6dd;
+  --ds-on-accent: #071528;
+  --ds-accent-fg: #7fa6dd;
+  --ds-focus: #4a7fc7;
+
+  /* Semantic text colors */
+  --ds-success: #4fbf8a;
+  --ds-warning: #e0a84a;
+  --ds-danger: #f08c8c;
+  --ds-info: #7fa6dd;
+
+  /* Confidence levels */
+  --ds-confidence-high: #7fa6dd;
+  --ds-confidence-medium: #a9b8cc;
+  --ds-confidence-low: #8193ab;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --ds-canvas: #f4f6f9;
+  --ds-raised: #ffffff;
+  --ds-overlay: #ffffff;
+  --ds-line: #e1e6ee;
+  --ds-line-strong: #c3ccd9;
+
+  --ds-fg: #0b1f3a;
+  --ds-fg-secondary: #3a4d68;
+  --ds-fg-muted: #5a6b82;
+
+  --ds-accent: #123a6b;
+  --ds-accent-hover: #0b1f3a;
+  --ds-on-accent: #ffffff;
+  --ds-accent-fg: #2f63a8;
+  --ds-focus: #4a7fc7;
+
+  --ds-success: #1e7a4c;
+  --ds-warning: #8a5a12;
+  --ds-danger: #b3261e;
+  --ds-info: #2f63a8;
+
+  --ds-confidence-high: #2f63a8;
+  --ds-confidence-medium: #3a4d68;
+  --ds-confidence-low: #5a6b82;
+}
+
+:root {
+  /*
+   * Fixed across themes. Each fill sits at a luminance that keeps its paired text at >= 4.5:1
+   * and the fill itself at >= 3:1 against the dark canvas; the navy-text fills are lighter and
+   * fall to ~3:1 against white, which still separates them from the light canvas.
+   */
+  --ds-quality-excellent: #1f7a5c;
+  --ds-on-quality-excellent: #ffffff;
+  --ds-quality-good: #4f9b6d;
+  --ds-on-quality-good: #0b1f3a;
+  --ds-quality-neutral: #64748b;
+  --ds-on-quality-neutral: #ffffff;
+  --ds-quality-questionable: #c4892c;
+  --ds-on-quality-questionable: #0b1f3a;
+  --ds-quality-bad: #d06e3c;
+  --ds-on-quality-bad: #0b1f3a;
+  --ds-quality-critical: #c2423b;
+  --ds-on-quality-critical: #ffffff;
+
+  --ds-win: #2f7f96;
+  --ds-on-win: #ffffff;
+  --ds-loss: #a5536f;
+  --ds-on-loss: #ffffff;
+}
+
+/* Utilities read the --ds-* variables at the element they style, so nested themes resolve. */
+@theme inline {
+  --color-canvas: var(--ds-canvas);
+  --color-raised: var(--ds-raised);
+  --color-overlay: var(--ds-overlay);
+  --color-line: var(--ds-line);
+  --color-line-strong: var(--ds-line-strong);
+  --color-fg: var(--ds-fg);
+  --color-fg-secondary: var(--ds-fg-secondary);
+  --color-fg-muted: var(--ds-fg-muted);
+  --color-accent: var(--ds-accent);
+  --color-accent-hover: var(--ds-accent-hover);
+  --color-on-accent: var(--ds-on-accent);
+  --color-accent-fg: var(--ds-accent-fg);
+  --color-focus: var(--ds-focus);
+  --color-success: var(--ds-success);
+  --color-warning: var(--ds-warning);
+  --color-danger: var(--ds-danger);
+  --color-info: var(--ds-info);
+  --color-confidence-high: var(--ds-confidence-high);
+  --color-confidence-medium: var(--ds-confidence-medium);
+  --color-confidence-low: var(--ds-confidence-low);
+  --color-quality-excellent: var(--ds-quality-excellent);
+  --color-on-quality-excellent: var(--ds-on-quality-excellent);
+  --color-quality-good: var(--ds-quality-good);
+  --color-on-quality-good: var(--ds-on-quality-good);
+  --color-quality-neutral: var(--ds-quality-neutral);
+  --color-on-quality-neutral: var(--ds-on-quality-neutral);
+  --color-quality-questionable: var(--ds-quality-questionable);
+  --color-on-quality-questionable: var(--ds-on-quality-questionable);
+  --color-quality-bad: var(--ds-quality-bad);
+  --color-on-quality-bad: var(--ds-on-quality-bad);
+  --color-quality-critical: var(--ds-quality-critical);
+  --color-on-quality-critical: var(--ds-on-quality-critical);
+  --color-win: var(--ds-win);
+  --color-on-win: var(--ds-on-win);
+  --color-loss: var(--ds-loss);
+  --color-on-loss: var(--ds-on-loss);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
 @theme {
-  --color-navy: #0B1F3A;
-  --color-primary-blue: #123A6B;
-  --color-accent-blue: #4A7FC7;
-  --color-surface: #FFFFFF;
-  --color-surface-muted: #F4F6F9;
-  --color-severity-high: #B3261E;
-  --color-severity-medium: #B26A1E;
-  --color-severity-low: #1E7A4C;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  /* Legacy brand tokens used by pages that have not been restyled yet. */
+  --color-navy: #0b1f3a;
+  --color-primary-blue: #123a6b;
+  --color-accent-blue: #4a7fc7;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f4f6f9;
+  --color-severity-high: #b3261e;
+  --color-severity-medium: #b26a1e;
+  --color-severity-low: #1e7a4c;
 }
 
 body {
-  background-color: var(--color-surface-muted);
-  color: var(--color-navy);
+  background-color: var(--ds-canvas);
+  color: var(--ds-fg);
   font-feature-settings: "tnum" 1; /* tabular numerals for stats, per Spec §3 */
 }

@@ -107,6 +107,19 @@ const en = {
   "match.noDecisions": "No decision points recorded for this match.",
   "match.replayButton": "View in Replay",
   "match.minutesAbbrev": "min",
+
+  "theme.toggleLabel": "Color theme",
+  "theme.dark": "Dark",
+  "theme.light": "Light",
+  "ui.loading": "Loading",
+  "ui.retry": "Try again",
+  "ui.unknown": "Unknown",
+  "ui.notAvailable": "Not available",
+  "ui.win": "Victory",
+  "ui.loss": "Defeat",
+  "ui.confidence.high": "High confidence",
+  "ui.confidence.medium": "Medium confidence",
+  "ui.confidence.low": "Low confidence",
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -214,6 +227,19 @@ const es: Record<TranslationKey, string> = {
   "match.noDecisions": "No hay puntos de decisión registrados para esta partida.",
   "match.replayButton": "Ver en Replay",
   "match.minutesAbbrev": "min",
+
+  "theme.toggleLabel": "Tema de color",
+  "theme.dark": "Oscuro",
+  "theme.light": "Claro",
+  "ui.loading": "Cargando",
+  "ui.retry": "Reintentar",
+  "ui.unknown": "Desconocido",
+  "ui.notAvailable": "No disponible",
+  "ui.win": "Victoria",
+  "ui.loss": "Derrota",
+  "ui.confidence.high": "Confianza alta",
+  "ui.confidence.medium": "Confianza media",
+  "ui.confidence.low": "Confianza baja",
 };
 
 export const translations: Record<Locale, Record<TranslationKey, string>> = { en, es };

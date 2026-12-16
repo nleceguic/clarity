@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 const LINKS: { href: string; key: TranslationKey }[] = [
   { href: "/dashboard", key: "nav.dashboard" },
@@ -22,7 +23,8 @@ export function NavBar() {
             {t(link.key)}
           </Link>
         ))}
-        <div className="ml-auto flex items-center rounded-full border border-white/20 text-xs">
+        <ThemeToggle className="ml-auto" />
+        <div className="flex items-center rounded-full border border-white/20 text-xs">
           {(["en", "es"] as const).map((option) => (
             <button
               key={option}

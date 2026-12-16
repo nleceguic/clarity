@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 const API_ORIGIN = process.env.CLARITY_API_ORIGIN ?? "http://localhost:8080";
 
 const nextConfig: NextConfig = {
+  // Files named *.dev.tsx (the /dev/ui review page) are routes only outside production.
+  pageExtensions: process.env.NODE_ENV === "production" ? ["tsx", "ts", "jsx", "js"] : ["dev.tsx", "tsx", "ts", "jsx", "js"],
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${API_ORIGIN}/api/v1/:path*` }];
   },
