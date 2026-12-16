@@ -43,23 +43,23 @@ export function AccountLinkForm({ onLinked }: AccountLinkFormProps) {
   }
 
   return (
-    <div className="rounded-lg border border-primary-blue/10 bg-surface p-4">
-      <h2 className="text-sm font-medium text-primary-blue">{t("account.linkTitle")}</h2>
-      <p className="mt-1 text-sm text-primary-blue/60">{t("account.linkSubtitle")}</p>
+    <div className="rounded-lg border border-line bg-raised p-4">
+      <h2 className="text-sm font-medium text-fg-secondary">{t("account.linkTitle")}</h2>
+      <p className="mt-1 text-sm text-fg-muted">{t("account.linkSubtitle")}</p>
       <form onSubmit={handleSubmit} className="mt-3 flex flex-wrap items-end gap-3">
         <label className="text-sm">
           {t("account.riotId")}
           <div className="mt-1 flex items-center gap-1">
             <input
-              className="w-40 rounded border border-primary-blue/20 px-3 py-2"
+              className="w-40 rounded border border-line-strong bg-canvas text-fg placeholder:text-fg-muted px-3 py-2"
               placeholder={t("account.gameName")}
               value={gameName}
               onChange={(event) => setGameName(event.target.value)}
               required
             />
-            <span className="text-primary-blue/50">#</span>
+            <span className="text-fg-muted">#</span>
             <input
-              className="w-24 rounded border border-primary-blue/20 px-3 py-2"
+              className="w-24 rounded border border-line-strong bg-canvas text-fg placeholder:text-fg-muted px-3 py-2"
               placeholder={t("account.tag")}
               value={tagLine}
               onChange={(event) => setTagLine(event.target.value)}
@@ -70,12 +70,12 @@ export function AccountLinkForm({ onLinked }: AccountLinkFormProps) {
         <button
           type="submit"
           disabled={submitting}
-          className="rounded bg-navy px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="rounded bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:bg-accent-hover disabled:opacity-50"
         >
           {submitting ? t("account.linking") : t("account.linkButton")}
         </button>
       </form>
-      {error && <p className="mt-2 text-sm text-severity-high">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
     </div>
   );
 }

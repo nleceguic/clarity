@@ -45,7 +45,7 @@ export function AnalysisRunProgress({ run, pollFailed }: AnalysisRunProgressProp
 
   if (run?.status === "Completed") {
     return (
-      <p role="status" className="text-sm text-severity-low">
+      <p role="status" className="text-sm text-success">
         {run.matchesAnalyzed > 0
           ? t("analysisRun.completed", { analyzed: run.matchesAnalyzed })
           : t("analysisRun.completedNothingNew")}
@@ -55,7 +55,7 @@ export function AnalysisRunProgress({ run, pollFailed }: AnalysisRunProgressProp
 
   if (run?.status === "PartiallyCompleted") {
     return (
-      <p role="status" className="text-sm text-severity-medium">
+      <p role="status" className="text-sm text-warning">
         {run.errorSummary ?? t("analysisRun.completed", { analyzed: run.matchesAnalyzed })}
       </p>
     );
@@ -63,7 +63,7 @@ export function AnalysisRunProgress({ run, pollFailed }: AnalysisRunProgressProp
 
   if (run?.status === "Failed") {
     return (
-      <p role="alert" className="text-sm text-severity-high">
+      <p role="alert" className="text-sm text-danger">
         {run.errorSummary ?? t("analysisRun.failed")}
       </p>
     );
@@ -77,20 +77,20 @@ export function AnalysisRunProgress({ run, pollFailed }: AnalysisRunProgressProp
       : t(UNCOUNTED_STEP_LABELS[run.currentStep] ?? STEP_LABELS[run.currentStep]);
 
   return (
-    <div role="status" className="space-y-1.5 rounded-lg border border-primary-blue/10 bg-surface p-3 text-sm">
-      <p className="text-primary-blue/80">{label}</p>
+    <div role="status" className="space-y-1.5 rounded-lg border border-line bg-raised p-3 text-sm">
+      <p className="text-fg-secondary">{label}</p>
       {counts && counts.total > 0 && (
         <div
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={counts.total}
           aria-valuenow={counts.done}
-          className="h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
+          className="h-1.5 w-full overflow-hidden rounded-full bg-line"
         >
-          <div className="h-full bg-accent-blue" style={{ width: `${Math.round((counts.done / counts.total) * 100)}%` }} />
+          <div className="h-full bg-accent" style={{ width: `${Math.round((counts.done / counts.total) * 100)}%` }} />
         </div>
       )}
-      {pollFailed && <p className="text-severity-medium">{t("analysisRun.pollError")}</p>}
+      {pollFailed && <p className="text-warning">{t("analysisRun.pollError")}</p>}
     </div>
   );
 }

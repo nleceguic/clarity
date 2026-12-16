@@ -18,11 +18,11 @@ export default function PatternsPage() {
   const [acceptError, setAcceptError] = useState<string | null>(null);
 
   if (training.error || patterns.error) {
-    return <p className="text-severity-high">{t("training.loadError")}</p>;
+    return <p className="text-danger">{t("training.loadError")}</p>;
   }
 
   if (!training.data || !patterns.data) {
-    return <p className="text-primary-blue/60">{t("training.loading")}</p>;
+    return <p className="text-fg-muted">{t("training.loading")}</p>;
   }
 
   const activeGoal = training.data[0] ?? null;
@@ -58,8 +58,8 @@ export default function PatternsPage() {
 
       {proposable.length > 0 && (
         <div className="space-y-2">
-          <h2 className="text-sm font-medium text-primary-blue">{t("training.proposedRules")}</h2>
-          {acceptError && <p className="text-sm text-severity-high">{acceptError}</p>}
+          <h2 className="text-sm font-medium text-fg-secondary">{t("training.proposedRules")}</h2>
+          {acceptError && <p className="text-sm text-danger">{acceptError}</p>}
           {proposable.map((pattern) => (
             <RuleCard
               key={pattern.id}

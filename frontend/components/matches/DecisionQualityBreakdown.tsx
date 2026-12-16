@@ -14,7 +14,7 @@ export function DecisionQualityBreakdown({ decisions }: DecisionQualityBreakdown
   const { locale, t } = useLocale();
 
   if (decisions.length === 0) {
-    return <p className="text-sm text-primary-blue/60">{t("match.noDecisions")}</p>;
+    return <p className="text-sm text-fg-muted">{t("match.noDecisions")}</p>;
   }
 
   const counts = new Map<DecisionQualityLevel, number>();
@@ -25,9 +25,9 @@ export function DecisionQualityBreakdown({ decisions }: DecisionQualityBreakdown
   return (
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
       {LEVELS.filter((level) => counts.has(level)).map((level) => (
-        <div key={level} className="rounded border border-primary-blue/10 bg-surface p-2 text-center">
-          <div className="text-xs text-primary-blue/70">{localize(QUALITY_LEVEL_LABELS, locale, level)}</div>
-          <div className="text-lg font-semibold tabular-nums text-navy">{counts.get(level)}</div>
+        <div key={level} className="rounded border border-line bg-raised p-2 text-center">
+          <div className="text-xs text-fg-secondary">{localize(QUALITY_LEVEL_LABELS, locale, level)}</div>
+          <div className="text-lg font-semibold tabular-nums text-fg">{counts.get(level)}</div>
         </div>
       ))}
     </div>

@@ -41,7 +41,7 @@ test("login with return URL → focus → matches → match report → patterns 
   const gankMarker = page.getByRole("button", { name: /10:00 — Gank/ });
   await expect(gankMarker).toBeVisible();
   await gankMarker.click();
-  await expect(page.locator("#decision-55555555-5555-5555-5555-555555555551")).toHaveClass(/border-accent-blue/);
+  await expect(page.locator("#decision-55555555-5555-5555-5555-555555555551")).toHaveClass(/border-accent/);
 
   // Old routes redirect to their replacements.
   await page.goto("/dashboard");

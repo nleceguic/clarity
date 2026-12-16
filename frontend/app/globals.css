@@ -138,18 +138,6 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-@theme {
-  /* Legacy brand tokens used by pages that have not been restyled yet. */
-  --color-navy: #0b1f3a;
-  --color-primary-blue: #123a6b;
-  --color-accent-blue: #4a7fc7;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f4f6f9;
-  --color-severity-high: #b3261e;
-  --color-severity-medium: #b26a1e;
-  --color-severity-low: #1e7a4c;
-}
-
 body {
   background-color: var(--ds-canvas);
   color: var(--ds-fg);

@@ -38,8 +38,8 @@ export function MatchTimeline({ events, decisions, durationSeconds, onEventSelec
   ].sort((a, b) => a.timestampMs - b.timestampMs);
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-primary-blue/10 bg-surface p-4">
-      <div className="relative h-2 rounded bg-primary-blue/10" style={{ minWidth: `${durationSeconds}px` }}>
+    <div className="overflow-x-auto rounded-lg border border-line bg-raised p-4">
+      <div className="relative h-2 rounded bg-line" style={{ minWidth: `${durationSeconds}px` }}>
         {markers.map((marker, index) => {
           const leftPercent = (marker.timestampMs / 1000 / durationSeconds) * 100;
           const isDecision = marker.kind === "decision";
@@ -49,8 +49,8 @@ export function MatchTimeline({ events, decisions, durationSeconds, onEventSelec
               type="button"
               onClick={() => isDecision && onEventSelect(marker.decisionId)}
               style={{ left: `${leftPercent}%` }}
-              className={`absolute -top-1 h-4 w-4 -translate-x-1/2 rounded-full border-2 border-surface text-[0px] hover:z-10 hover:text-xs hover:text-navy ${
-                isDecision ? (marker.hasError ? "bg-severity-high" : "bg-accent-blue") : "bg-primary-blue/40"
+              className={`absolute -top-1 h-4 w-4 -translate-x-1/2 rounded-full border-2 border-raised text-[0px] hover:z-10 hover:text-xs hover:text-fg ${
+                isDecision ? (marker.hasError ? "bg-danger" : "bg-accent") : "bg-fg-muted"
               }`}
               title={`${formatMmSs(marker.timestampMs)} — ${marker.label}`}
             >

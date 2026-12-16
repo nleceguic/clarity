@@ -10,8 +10,8 @@ const VARIANTS = {
   sidebar: {
     list: "flex flex-col gap-1",
     link: "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium",
-    active: "bg-overlay text-fg",
-    idle: "text-fg-secondary hover:bg-overlay hover:text-fg",
+    active: "bg-accent/10 text-fg",
+    idle: "text-fg-secondary hover:bg-accent/5 hover:text-fg",
   },
   tabbar: {
     list: "grid grid-cols-4",

@@ -19,17 +19,17 @@ export default function ChampionsPage() {
   const { data, error } = useSWR("champion-recommendations", api.getChampionRecommendations);
 
   if (error) {
-    return <p className="text-severity-high">{t("champions.loadError")}</p>;
+    return <p className="text-danger">{t("champions.loadError")}</p>;
   }
 
   if (!data) {
-    return <p className="text-primary-blue/60">{t("champions.loading")}</p>;
+    return <p className="text-fg-muted">{t("champions.loading")}</p>;
   }
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-navy">{t("champions.title")}</h1>
-      {data.length === 0 && <p className="text-sm text-primary-blue/60">{t("champions.noneYet")}</p>}
+      <h1 className="text-xl font-semibold text-fg">{t("champions.title")}</h1>
+      {data.length === 0 && <p className="text-sm text-fg-muted">{t("champions.noneYet")}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         {BUCKETS.map(({ bucket, labelKey, descriptionKey }) => (
           <ChampionBucketSection

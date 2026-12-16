@@ -22,7 +22,7 @@ export function ChampionPortrait({ championId, championName, size = 40 }: Champi
     return (
       <div
         style={style}
-        className="flex shrink-0 items-center justify-center rounded-full bg-accent-blue/10 text-xs font-semibold text-primary-blue"
+        className="flex shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-semibold text-accent-fg"
       >
         {initials}
       </div>

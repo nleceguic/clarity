@@ -31,18 +31,18 @@ export function LinkedAccountBar({ account, syncInProgress, onSyncStarted }: Lin
   }
 
   return (
-    <div className="flex items-center justify-between rounded-lg border border-primary-blue/10 bg-surface p-3 text-sm">
-      <span className="text-primary-blue/70">
-        {t("account.linkedAs")} <span className="font-medium text-navy">{account.riotGameName}#{account.riotTagLine}</span>
+    <div className="flex items-center justify-between rounded-lg border border-line bg-raised p-3 text-sm">
+      <span className="text-fg-secondary">
+        {t("account.linkedAs")} <span className="font-medium text-fg">{account.riotGameName}#{account.riotTagLine}</span>
         {account.currentRank && ` — ${account.currentRank.tier} ${account.currentRank.division}`}
       </span>
       <div className="flex items-center gap-2">
-        {error && <span className="text-severity-high">{error}</span>}
+        {error && <span className="text-danger">{error}</span>}
         <button
           type="button"
           onClick={handleSync}
           disabled={syncing}
-          className="rounded bg-primary-blue px-3 py-1.5 text-white disabled:opacity-50"
+          className="rounded bg-accent px-3 py-1.5 text-on-accent hover:bg-accent-hover disabled:opacity-50"
         >
           {syncing ? t("account.syncing") : t("account.syncNow")}
         </button>
