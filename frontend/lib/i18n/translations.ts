@@ -5,10 +5,20 @@ export const LOCALES: Locale[] = ["en", "es"];
 // Flat, dot-namespaced keys — deliberately not nested objects, so a missing translation is a single
 // flat lookup miss (falls back to the key itself) rather than a runtime crash on nested access.
 const en = {
-  "nav.dashboard": "Dashboard",
+  "nav.focus": "Your focus",
+  "nav.matches": "Matches",
+  "nav.patterns": "Patterns",
   "nav.champions": "Champions",
-  "nav.training": "Training",
+  "nav.primary": "Main navigation",
+  "nav.skipToContent": "Skip to content",
+  "nav.account": "Account",
+  "nav.language": "Language",
+  "nav.linkAccount": "Link your Riot account",
   "nav.logout": "Log out",
+  "locale.en": "English",
+  "locale.es": "Español",
+
+  "auth.unavailable": "Clarity's server is not responding right now. Your session is kept; try again in a moment.",
 
   "login.title": "Log in",
   "login.registerTitle": "Create your account",
@@ -22,7 +32,7 @@ const en = {
   "login.errorLogin": "Invalid email or password.",
   "login.errorRegister": "Could not register — that email may already be in use.",
 
-  "dashboard.title": "Dashboard",
+  "focus.title": "Your focus",
   "dashboard.loading": "Loading dashboard…",
   "dashboard.loadError": "Could not load your dashboard right now. Please try again shortly.",
   "dashboard.winrate": "Winrate",
@@ -37,8 +47,6 @@ const en = {
   "dashboard.noPatterns": "No recurring patterns identified yet — check back after more matches are analyzed.",
   "dashboard.recurringPattern": "Recurring pattern",
   "dashboard.recurringPatternBody": "Affecting {gamesAffected} of {gamesSampled} games sampled, trend: {trend}.",
-  "dashboard.recentMatches": "Recent matches",
-  "dashboard.noMatches": "No matches analyzed yet.",
   "dashboard.victory": "Victory",
   "dashboard.defeat": "Defeat",
 
@@ -72,7 +80,7 @@ const en = {
   "insufficientData.patterns": "recurring patterns",
   "insufficientData.strengths": "strength patterns",
 
-  "training.title": "Training",
+  "patterns.title": "Patterns",
   "training.loading": "Loading training…",
   "training.loadError": "Could not load training data right now.",
   "training.proposedRules": "Proposed prevention rules",
@@ -125,10 +133,20 @@ const en = {
 export type TranslationKey = keyof typeof en;
 
 const es: Record<TranslationKey, string> = {
-  "nav.dashboard": "Panel",
+  "nav.focus": "Tu foco",
+  "nav.matches": "Partidas",
+  "nav.patterns": "Patrones",
   "nav.champions": "Campeones",
-  "nav.training": "Entrenamiento",
+  "nav.primary": "Navegación principal",
+  "nav.skipToContent": "Saltar al contenido",
+  "nav.account": "Cuenta",
+  "nav.language": "Idioma",
+  "nav.linkAccount": "Vincula tu cuenta de Riot",
   "nav.logout": "Cerrar sesión",
+  "locale.en": "English",
+  "locale.es": "Español",
+
+  "auth.unavailable": "El servidor de Clarity no responde ahora mismo. Tu sesión se mantiene; inténtalo de nuevo en un momento.",
 
   "login.title": "Iniciar sesión",
   "login.registerTitle": "Crea tu cuenta",
@@ -142,7 +160,7 @@ const es: Record<TranslationKey, string> = {
   "login.errorLogin": "Correo o contraseña incorrectos.",
   "login.errorRegister": "No se pudo registrar — ese correo puede que ya esté en uso.",
 
-  "dashboard.title": "Panel",
+  "focus.title": "Tu foco",
   "dashboard.loading": "Cargando panel…",
   "dashboard.loadError": "No se pudo cargar tu panel ahora mismo. Inténtalo de nuevo en breve.",
   "dashboard.winrate": "Ratio de victorias",
@@ -157,8 +175,6 @@ const es: Record<TranslationKey, string> = {
   "dashboard.noPatterns": "Todavía no se han identificado patrones recurrentes — vuelve a mirar cuando se analicen más partidas.",
   "dashboard.recurringPattern": "Patrón recurrente",
   "dashboard.recurringPatternBody": "Afecta a {gamesAffected} de {gamesSampled} partidas muestreadas, tendencia: {trend}.",
-  "dashboard.recentMatches": "Partidas recientes",
-  "dashboard.noMatches": "Todavía no hay partidas analizadas.",
   "dashboard.victory": "Victoria",
   "dashboard.defeat": "Derrota",
 
@@ -192,7 +208,7 @@ const es: Record<TranslationKey, string> = {
   "insufficientData.patterns": "patrones recurrentes",
   "insufficientData.strengths": "patrones de fortaleza",
 
-  "training.title": "Entrenamiento",
+  "patterns.title": "Patrones",
   "training.loading": "Cargando entrenamiento…",
   "training.loadError": "No se pudieron cargar los datos de entrenamiento ahora mismo.",
   "training.proposedRules": "Reglas de prevención propuestas",

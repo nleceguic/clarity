@@ -9,8 +9,8 @@ import { AccountLinkForm } from "@/components/dashboard/AccountLinkForm";
 import { LinkedAccountBar } from "@/components/dashboard/LinkedAccountBar";
 import { AnalysisRunProgress } from "@/components/dashboard/AnalysisRunProgress";
 import { isAnalysisRunActive, useAnalysisRun } from "@/components/dashboard/useAnalysisRun";
-import { MatchCard } from "@/components/dashboard/MatchCard";
 import { TaxonomyIcon } from "@/components/training/TaxonomyIcon";
+import { SectionHeader } from "@/components/ui/SectionHeader";
 import { formatPercent } from "@/lib/format";
 import { useLocale } from "@/lib/i18n/LocaleContext";
 import { TAXONOMY_LABELS, TREND_LABELS, localize } from "@/lib/i18n/translations";
@@ -21,14 +21,15 @@ function refreshDashboardData() {
   );
 }
 
-export default function DashboardPage() {
+// Interim content: the dashboard as it was before C1, minus the match list (now /matches). C5
+// replaces it with the focus screen; account linking and sync stay reachable here until then.
+export default function FocusPage() {
   const { locale, t } = useLocale();
   const accounts = useSWR("accounts", api.getAccounts);
   const profile = useSWR("player-profile", api.getPlayerProfile);
   const patterns = useSWR("patterns", api.getPatterns);
   const strengths = useSWR("strengths", api.getStrengths);
   const training = useSWR("training-current", api.getTrainingCurrent);
-  const matches = useSWR("matches", api.getMatches);
 
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const run = useAnalysisRun(activeRunId, refreshDashboardData);
@@ -38,11 +39,11 @@ export default function DashboardPage() {
     void refreshDashboardData();
   }, []);
 
-  if (accounts.error || profile.error || patterns.error || strengths.error || training.error || matches.error) {
+  if (accounts.error || profile.error || patterns.error || strengths.error || training.error) {
     return <p className="text-severity-high">{t("dashboard.loadError")}</p>;
   }
 
-  if (!accounts.data || !profile.data || !patterns.data || !strengths.data || !training.data || !matches.data) {
+  if (!accounts.data || !profile.data || !patterns.data || !strengths.data || !training.data) {
     return <p className="text-primary-blue/60">{t("dashboard.loading")}</p>;
   }
 
@@ -53,7 +54,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold text-navy">{t("dashboard.title")}</h1>
+      <SectionHeader as="h1" title={t("focus.title")} />
 
       {accounts.data.length === 0 ? (
         <AccountLinkForm onLinked={handleRunStarted} />
@@ -145,19 +146,6 @@ export default function DashboardPage() {
           </div>
         </section>
       )}
-
-      <section className="space-y-2">
-        <h2 className="text-sm font-medium text-primary-blue">{t("dashboard.recentMatches")}</h2>
-        {matches.data.length === 0 ? (
-          <p className="text-sm text-primary-blue/60">{t("dashboard.noMatches")}</p>
-        ) : (
-          <div className="space-y-2">
-            {matches.data.map((m) => (
-              <MatchCard key={m.matchId} match={m} />
-            ))}
-          </div>
-        )}
-      </section>
     </div>
   );
 }

@@ -1,61 +1,70 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { getAccessToken, logout } from "@/lib/auth";
+import { getAccessToken, getRefreshToken, loginUrl, refreshAccessToken } from "@/lib/auth";
 import { useLocale } from "@/lib/i18n/LocaleContext";
+import { ErrorState } from "@/components/ui/ErrorState";
+import { ShellSkeleton } from "./ShellSkeleton";
 
-const PUBLIC_PATHS = ["/login"];
+type GuardState = "checking" | "authenticated" | "unavailable";
 
-// /dev/* routes render only outside production (they call notFound() there) and need no account.
-function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.includes(pathname) || pathname.startsWith("/dev/");
-}
-
-export function AuthGuard({ children }: { children: React.ReactNode }) {
+/**
+ * Wraps every signed-in route. Renders the shell skeleton (never a blank screen) until a session is
+ * confirmed. With only a refresh token left it refreshes first; when that is rejected, or there is
+ * no session at all, it sends the user to /login with the current URL to come back to. An expired
+ * access token met later, by any request, is refreshed by apiFetch.
+ */
+export function AuthGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const [ready, setReady] = useState(false);
   const { t } = useLocale();
+  const [state, setState] = useState<GuardState>("checking");
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = useCallback(() => {
+    setState("checking");
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    const toLogin = () => router.replace(loginUrl(window.location.pathname + window.location.search));
+
     /* eslint-disable react-hooks/set-state-in-effect --
        localStorage (via getAccessToken) is a browser-only external system unavailable during
-       SSR/hydration — this effect exists specifically to synchronize with it once mounted, which
-       is the documented, legitimate use of an effect the lint rule otherwise guards against. */
-    if (isPublicPath(pathname)) {
-      setReady(true);
+       SSR/hydration: this effect exists to synchronize with it once mounted. */
+    if (getAccessToken()) {
+      setState("authenticated");
       return;
     }
-    if (!getAccessToken()) {
-      router.replace("/login");
-      return;
-    }
-    setReady(true);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [pathname, router]);
+    if (!getRefreshToken()) {
+      toLogin();
+      return;
+    }
+    refreshAccessToken().then(
+      (token) => {
+        if (cancelled) return;
+        if (token) setState("authenticated");
+        else toLogin();
+      },
+      () => {
+        if (!cancelled) setState("unavailable");
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, router, attempt]);
 
-  if (!ready) return null;
-
-  const publicPath = isPublicPath(pathname);
-
-  return (
-    <>
-      {!publicPath && (
-        <div className="flex items-center justify-end bg-accent-blue/10 px-6 py-2 text-xs text-primary-blue">
-          <button
-            type="button"
-            onClick={() => {
-              void logout();
-              router.replace("/login");
-            }}
-            className="underline"
-          >
-            {t("nav.logout")}
-          </button>
-        </div>
-      )}
-      {children}
-    </>
-  );
+  if (state === "authenticated") return <>{children}</>;
+  if (state === "unavailable") {
+    return (
+      <ShellSkeleton>
+        <ErrorState message={t("auth.unavailable")} onRetry={retry} />
+      </ShellSkeleton>
+    );
+  }
+  return <ShellSkeleton />;
 }

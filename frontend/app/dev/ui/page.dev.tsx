@@ -5,5 +5,9 @@ import { Gallery } from "./Gallery";
 export const metadata = { title: "UI primitives · Clarity" };
 
 export default function DevUiPage() {
-  return <Gallery />;
+  return (
+    <main className="mx-auto max-w-5xl px-6 py-8">
+      <Gallery />
+    </main>
+  );
 }
