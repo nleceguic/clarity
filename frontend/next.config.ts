@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 const API_ORIGIN = process.env.CLARITY_API_ORIGIN ?? "http://localhost:8080";
 
 const nextConfig: NextConfig = {
+  // The default bottom-left corner covers the sidebar's log out button in development.
+  devIndicators: { position: "bottom-right" },
   // Files named *.dev.tsx (the /dev/ui review page) are routes only outside production.
   pageExtensions: process.env.NODE_ENV === "production" ? ["tsx", "ts", "jsx", "js"] : ["dev.tsx", "tsx", "ts", "jsx", "js"],
   async redirects() {
