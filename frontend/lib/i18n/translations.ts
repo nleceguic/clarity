@@ -107,6 +107,10 @@ const en = {
   "match.noDecisions": "No decision points recorded for this match.",
   "match.replayButton": "View in Replay",
   "match.minutesAbbrev": "min",
+
+  "theme.toggleLabel": "Color theme",
+  "theme.dark": "Dark",
+  "theme.light": "Light",
 } as const;
 
 export type TranslationKey = keyof typeof en;
@@ -214,6 +218,10 @@ const es: Record<TranslationKey, string> = {
   "match.noDecisions": "No hay puntos de decisión registrados para esta partida.",
   "match.replayButton": "Ver en Replay",
   "match.minutesAbbrev": "min",
+
+  "theme.toggleLabel": "Tema de color",
+  "theme.dark": "Oscuro",
+  "theme.light": "Claro",
 };
 
 export const translations: Record<Locale, Record<TranslationKey, string>> = { en, es };
