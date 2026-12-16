@@ -12,7 +12,7 @@ interface InsufficientDataNoticeProps {
 export function InsufficientDataNotice({ gamesSampled, minimumRequired, what }: InsufficientDataNoticeProps) {
   const { t } = useLocale();
   return (
-    <div className="rounded-lg border border-dashed border-primary-blue/30 bg-surface p-4 text-sm text-primary-blue/70">
+    <div className="rounded-lg border border-dashed border-line-strong bg-raised p-4 text-sm text-fg-secondary">
       {t("insufficientData.notice", { what, gamesSampled, minimumRequired })}
     </div>
   );

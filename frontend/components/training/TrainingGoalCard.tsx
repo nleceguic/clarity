@@ -15,7 +15,7 @@ export function TrainingGoalCard({ goal }: TrainingGoalCardProps) {
 
   if (!goal) {
     return (
-      <div className="rounded-lg border border-dashed border-primary-blue/30 bg-surface p-4 text-sm text-primary-blue/60">
+      <div className="rounded-lg border border-dashed border-line-strong bg-raised p-4 text-sm text-fg-muted">
         {t("training.noActiveGoal")}
       </div>
     );
@@ -28,15 +28,15 @@ export function TrainingGoalCard({ goal }: TrainingGoalCardProps) {
   const taxonomyCode = goal.currentPatternSnapshot?.taxonomyCode;
 
   return (
-    <div className="space-y-3 rounded-lg border border-primary-blue/10 bg-surface p-4">
+    <div className="space-y-3 rounded-lg border border-line bg-raised p-4">
       {taxonomyCode && (
         <div className="flex items-center gap-2">
           <TaxonomyIcon taxonomyCode={taxonomyCode} />
-          <span className="font-medium text-navy">{localize(TAXONOMY_LABELS, locale, taxonomyCode)}</span>
+          <span className="font-medium text-fg">{localize(TAXONOMY_LABELS, locale, taxonomyCode)}</span>
         </div>
       )}
 
-      <div className="text-navy">
+      <div className="text-fg">
         {bodyParagraphs.map((paragraph, index) => (
           <p key={index} className={index > 0 ? "mt-2" : undefined}>
             {paragraph}
@@ -45,14 +45,14 @@ export function TrainingGoalCard({ goal }: TrainingGoalCardProps) {
       </div>
 
       {goalLine && (
-        <div className="rounded-md border border-accent-blue/20 bg-accent-blue/5 p-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-accent-blue">{t("training.goalLabel")}</div>
-          <p className="mt-1 text-sm text-navy">{goalLine}</p>
+        <div className="rounded-md border border-accent/20 bg-accent/5 p-3">
+          <div className="text-xs font-semibold uppercase tracking-wide text-accent-fg">{t("training.goalLabel")}</div>
+          <p className="mt-1 text-sm text-fg">{goalLine}</p>
         </div>
       )}
 
       {goal.currentPatternSnapshot && (
-        <p className="text-xs text-primary-blue/60">
+        <p className="text-xs text-fg-muted">
           {t("training.currentTrend", {
             trend: localize(TREND_LABELS, locale, goal.currentPatternSnapshot.trend),
             occurrences: goal.currentPatternSnapshot.occurrences,

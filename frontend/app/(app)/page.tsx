@@ -40,11 +40,11 @@ export default function FocusPage() {
   }, []);
 
   if (accounts.error || profile.error || patterns.error || strengths.error || training.error) {
-    return <p className="text-severity-high">{t("dashboard.loadError")}</p>;
+    return <p className="text-danger">{t("dashboard.loadError")}</p>;
   }
 
   if (!accounts.data || !profile.data || !patterns.data || !strengths.data || !training.data) {
-    return <p className="text-primary-blue/60">{t("dashboard.loading")}</p>;
+    return <p className="text-fg-muted">{t("dashboard.loading")}</p>;
   }
 
   const topPattern = patterns.data.isAvailable ? patterns.data.patterns?.[0] : undefined;
@@ -122,21 +122,21 @@ export default function FocusPage() {
           minimumRequired={strengths.data.minimumRequired ?? 10}
         />
       )}
-      {hasNoPatterns && <p className="text-sm text-primary-blue/60">{t("dashboard.noPatterns")}</p>}
+      {hasNoPatterns && <p className="text-sm text-fg-muted">{t("dashboard.noPatterns")}</p>}
       {topPattern && (
         <section className="space-y-2">
-          <h2 className="text-sm font-medium text-primary-blue">{t("dashboard.recurringPattern")}</h2>
-          <div className="space-y-2 rounded-lg border border-primary-blue/10 bg-surface p-4">
+          <h2 className="text-sm font-medium text-fg-secondary">{t("dashboard.recurringPattern")}</h2>
+          <div className="space-y-2 rounded-lg border border-line bg-raised p-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <TaxonomyIcon taxonomyCode={topPattern.taxonomyCode} />
-                <span className="font-medium text-navy">{localize(TAXONOMY_LABELS, locale, topPattern.taxonomyCode)}</span>
+                <span className="font-medium text-fg">{localize(TAXONOMY_LABELS, locale, topPattern.taxonomyCode)}</span>
               </div>
-              <span className="rounded-full bg-surface-muted px-2 py-0.5 text-xs text-primary-blue/70">
+              <span className="rounded-full border border-line-strong px-2 py-0.5 text-xs text-fg-secondary">
                 {t("training.frequencyChip", { occurrences: topPattern.occurrences, gamesSampled: topPattern.gamesSampled })}
               </span>
             </div>
-            <p className="text-sm text-navy">
+            <p className="text-sm text-fg">
               {t("dashboard.recurringPatternBody", {
                 gamesAffected: topPattern.gamesAffected,
                 gamesSampled: topPattern.gamesSampled,

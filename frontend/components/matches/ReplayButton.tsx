@@ -19,7 +19,7 @@ export function ReplayButton({ matchId }: { matchId: string }) {
   }
 
   return (
-    <button type="button" className="rounded bg-accent-blue px-3 py-1.5 text-sm text-white hover:bg-primary-blue">
+    <button type="button" className="rounded bg-accent px-3 py-1.5 text-sm text-on-accent hover:bg-accent-hover">
       {t("match.replayButton")}
     </button>
   );

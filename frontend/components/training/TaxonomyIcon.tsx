@@ -107,7 +107,7 @@ const FALLBACK_ICON = (
 
 export function TaxonomyIcon({ taxonomyCode }: { taxonomyCode: string }) {
   return (
-    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-blue/10 text-primary-blue">
+    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent-fg">
       {ICONS[taxonomyCode] ?? FALLBACK_ICON}
     </span>
   );
