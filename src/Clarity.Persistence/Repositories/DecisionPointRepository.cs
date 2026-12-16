@@ -9,6 +9,10 @@ public sealed record DecisionPointAggregate(
     DecisionPoint DecisionPoint, Decision? Decision, IReadOnlyList<Alternative> Alternatives,
     IReadOnlyList<Error> Errors, IReadOnlyList<Strength> Strengths);
 
+/// <summary>One participant's decision count per quality level, from its most recent engine version, with the mean quality confidence (null without decisions).</summary>
+public sealed record DecisionQualitySummary(
+    int DecisionCount, IReadOnlyDictionary<DecisionQualityLevel, int> CountByLevel, decimal? MeanConfidence);
+
 /// <summary>
 /// Every engine version's decision points stay stored (Spec §11); the participant-scoped reads return
 /// only the most recent version the participant has rows for.
@@ -25,6 +29,13 @@ public interface IDecisionPointRepository
 
     /// <summary>The participant's decision points from its most recent engine version, each with its full aggregate — batched (not N+1) via one query per child type, then zipped in memory.</summary>
     Task<List<DecisionPointAggregate>> GetAggregatesByParticipantIdAsync(Guid participantId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Decision quality per participant, counting the same decision points as <see cref="GetByParticipantIdAsync"/>.
+    /// An analyzed participant without decision points gets a zero count; one that was never analyzed is absent.
+    /// </summary>
+    Task<Dictionary<Guid, DecisionQualitySummary>> GetQualitySummariesAsync(
+        IReadOnlyCollection<Guid> participantIds, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Persists a full Spec §11 decision-point aggregate in one save — the <see cref="DecisionPoint"/>
@@ -64,6 +75,34 @@ public sealed class DecisionPointRepository(ClarityDbContext dbContext) : IDecis
 
         var latest = decisionPoints.Max(d => d.EngineVersion);
         return decisionPoints.Where(d => d.EngineVersion == latest).ToList();
+    }
+
+    public async Task<Dictionary<Guid, DecisionQualitySummary>> GetQualitySummariesAsync(
+        IReadOnlyCollection<Guid> participantIds, CancellationToken cancellationToken = default)
+    {
+        var rows = await dbContext.DecisionPoints
+            .Where(d => participantIds.Contains(d.ParticipantId))
+            .Select(d => new { d.ParticipantId, d.EngineVersion, d.Quality.Level, d.Quality.Confidence })
+            .ToListAsync(cancellationToken);
+        var analyzedIds = await dbContext.ParticipantAnalyses
+            .Where(a => participantIds.Contains(a.ParticipantId))
+            .Select(a => a.ParticipantId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var summaries = analyzedIds.ToDictionary(
+            id => id, _ => new DecisionQualitySummary(0, new Dictionary<DecisionQualityLevel, int>(), null));
+        foreach (var participantRows in rows.GroupBy(r => r.ParticipantId))
+        {
+            var latestVersion = participantRows.Max(r => r.EngineVersion);
+            var latest = participantRows.Where(r => r.EngineVersion == latestVersion).ToList();
+            summaries[participantRows.Key] = new DecisionQualitySummary(
+                latest.Count,
+                latest.GroupBy(r => r.Level).ToDictionary(g => g.Key, g => g.Count()),
+                latest.Average(r => r.Confidence.Value));
+        }
+
+        return summaries;
     }
 
     public async Task AddAsync(DecisionPoint decisionPoint, CancellationToken cancellationToken = default)

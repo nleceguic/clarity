@@ -95,6 +95,85 @@ public sealed class MatchesControllerTests(PostgresFixture fixture)
         Assert.Equal(match.Id, response[0].MatchId);
     }
 
+    private async Task<MatchSummaryResponse> GetSingleMatchSummaryAsync(Guid playerId)
+    {
+        await using var dbContext = fixture.CreateDbContext();
+        var result = await BuildController(dbContext, playerId).GetMatches(CancellationToken.None);
+        var okResult = Assert.IsType<OkObjectResult>(result);
+        return Assert.Single(Assert.IsAssignableFrom<IEnumerable<MatchSummaryResponse>>(okResult.Value));
+    }
+
+    private static DecisionPoint QualityRow(
+        Guid participantId, int timestampMs, DecisionQualityLevel level, decimal confidence, EngineVersion version) => new()
+        {
+            Id = Guid.CreateVersion7(),
+            ParticipantId = participantId,
+            TimestampMs = timestampMs,
+            Type = DecisionPointType.Gank,
+            ObservableScore = new Confidence(0.4m),
+            TrueStateScore = new Confidence(0.2m),
+            Quality = new DecisionQuality(level, new Confidence(confidence)),
+            Confidence = new Confidence(0.1m),
+            EngineVersion = version,
+        };
+
+    [Fact]
+    public async Task GetMatches_SummarizesDecisionQualityOfTheLatestEngineVersionOnly()
+    {
+        await using var seedContext = fixture.CreateDbContext();
+        var (player, _, _, participant) = await SeedOwnedMatchAsync(seedContext);
+        // 1.10.0 is newer than 1.9.0, although it sorts first as text.
+        var older = new EngineVersion(1, 9, 0);
+        var latest = new EngineVersion(1, 10, 0);
+        seedContext.DecisionPoints.AddRange(
+            QualityRow(participant.Id, 60_000, DecisionQualityLevel.Critical, 0.10m, older),
+            QualityRow(participant.Id, 60_000, DecisionQualityLevel.Good, 0.80m, latest),
+            QualityRow(participant.Id, 120_000, DecisionQualityLevel.Bad, 0.60m, latest),
+            QualityRow(participant.Id, 180_000, DecisionQualityLevel.Good, 0.75m, latest));
+        await seedContext.SaveChangesAsync();
+
+        var summary = await GetSingleMatchSummaryAsync(player.Id);
+
+        Assert.Equal(3, summary.DecisionCount);
+        Assert.Equal(
+            [new QualityLevelCountResponse("Bad", 1), new QualityLevelCountResponse("Good", 2)], summary.QualityDistribution);
+        Assert.Equal(0.72m, summary.QualityConfidence);
+    }
+
+    [Fact]
+    public async Task GetMatches_NotAnalyzedYet_HasNullDecisionCount()
+    {
+        await using var seedContext = fixture.CreateDbContext();
+        var (player, _, _, _) = await SeedOwnedMatchAsync(seedContext);
+
+        var summary = await GetSingleMatchSummaryAsync(player.Id);
+
+        Assert.Null(summary.DecisionCount);
+        Assert.Empty(summary.QualityDistribution);
+        Assert.Null(summary.QualityConfidence);
+    }
+
+    [Fact]
+    public async Task GetMatches_AnalyzedWithoutDecisionPoints_HasZeroDecisionCount()
+    {
+        await using var seedContext = fixture.CreateDbContext();
+        var (player, _, _, participant) = await SeedOwnedMatchAsync(seedContext);
+        seedContext.ParticipantAnalyses.Add(new ParticipantAnalysis
+        {
+            ParticipantId = participant.Id,
+            DecisionEngineVersion = new EngineVersion(1, 0, 0),
+            KnowledgeEngineVersion = new EngineVersion(1, 0, 0),
+            AnalyzedAtUtc = DateTimeOffset.UtcNow,
+        });
+        await seedContext.SaveChangesAsync();
+
+        var summary = await GetSingleMatchSummaryAsync(player.Id);
+
+        Assert.Equal(0, summary.DecisionCount);
+        Assert.Empty(summary.QualityDistribution);
+        Assert.Null(summary.QualityConfidence);
+    }
+
     [Fact]
     public async Task GetMatch_UnknownId_ReturnsNotFound()
     {
